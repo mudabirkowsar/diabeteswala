@@ -229,18 +229,16 @@ export default function AdmitPatient({
                                                 setSelectedBed(null);
                                                 setWardType(ward.type || 'General');
                                             }}
-                                            className={`px-4 py-3 rounded-2xl border text-left transition shrink-0 cursor-pointer ${
-                                                isSelected
+                                            className={`px-4 py-3 rounded-2xl border text-left transition shrink-0 cursor-pointer ${isSelected
                                                     ? 'bg-purple-600 text-white border-purple-600 shadow-sm shadow-purple-200'
                                                     : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                                            }`}
+                                                }`}
                                         >
                                             <div className="flex items-center justify-between gap-3">
                                                 <strong className="text-xs font-black block">{ward.name}</strong>
                                                 <span
-                                                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
-                                                        isSelected ? 'bg-white/20 text-white' : 'bg-purple-50 text-purple-700'
-                                                    }`}
+                                                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-purple-50 text-purple-700'
+                                                        }`}
                                                 >
                                                     {ward.availableBeds} Free
                                                 </span>
@@ -287,11 +285,10 @@ export default function AdmitPatient({
                                             <div
                                                 key={bed._id}
                                                 onClick={() => handleSelectBed(bed)}
-                                                className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative ${
-                                                    isSelected
+                                                className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative ${isSelected
                                                         ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-500/20 shadow-xs'
                                                         : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
-                                                }`}
+                                                    }`}
                                             >
                                                 <div className="flex items-center justify-between mb-1.5">
                                                     <span className="font-mono font-black text-sm text-slate-900">
@@ -356,11 +353,10 @@ export default function AdmitPatient({
                                         key={t.id}
                                         type="button"
                                         onClick={() => setTriageLevel(t.id)}
-                                        className={`py-2 px-1 rounded-xl text-[11px] font-bold transition cursor-pointer border ${
-                                            triageLevel === t.id
+                                        className={`py-2 px-1 rounded-xl text-[11px] font-bold transition cursor-pointer border ${triageLevel === t.id
                                                 ? `${t.color} border-transparent shadow-xs`
                                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                                        }`}
+                                            }`}
                                     >
                                         {t.label}
                                     </button>
