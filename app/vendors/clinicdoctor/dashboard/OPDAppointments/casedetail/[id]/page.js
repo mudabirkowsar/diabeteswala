@@ -36,6 +36,7 @@ import AddVitals from '../components/AddVitals';
 import AddMedicines from '../components/AddMedicines';
 import AddTests from '../components/AddTests';
 import ReferToDoctor from '../components/ReferToDoctor';
+import AdmitPatient from '../components/AdmitPatient';
 
 export default function ClinicDoctorOpdCaseDetailPage() {
     const params = useParams();
@@ -51,6 +52,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
     const [isMedicinesModalOpen, setIsMedicinesModalOpen] = useState(false);
     const [isTestsModalOpen, setIsTestsModalOpen] = useState(false);
     const [isReferModalOpen, setIsReferModalOpen] = useState(false);
+    const [isAdmitModalOpen, setIsAdmitModalOpen] = useState(false);
 
     const fetchCaseDetails = useCallback(async () => {
         if (!id) return;
@@ -209,8 +211,8 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                             {isCompleted
                                 ? "This OPD encounter has concluded and doctor shift time is logged."
                                 : isInProgress
-                                ? "Consultation is currently In-Progress. Perform vitals check, prescriptions, lab orders, or cross-doctor referrals."
-                                : "Patient has checked in. Accept the consultation to mark In-Progress and summon token."}
+                                    ? "Consultation is currently In-Progress. Perform vitals check, prescriptions, lab orders, or ward admissions."
+                                    : "Patient has checked in. Accept the consultation to mark In-Progress and summon token."}
                         </p>
                     </div>
 
@@ -250,6 +252,14 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                                 >
                                     <FlaskConical size={14} />
                                     <span>Order Lab Tests</span>
+                                </button>
+
+                                <button
+                                    onClick={() => setIsAdmitModalOpen(true)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer"
+                                >
+                                    <BedDouble size={14} />
+                                    <span>Admit Patient</span>
                                 </button>
 
                                 <button
@@ -722,6 +732,14 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                 onClose={() => setIsReferModalOpen(false)}
                 appointmentId={id}
                 defaultClinicalNotes={primaryRx?.doctorSuggestions || ''}
+                onSuccess={fetchCaseDetails}
+            />
+
+            <AdmitPatient
+                isOpen={isAdmitModalOpen}
+                onClose={() => setIsAdmitModalOpen(false)}
+                appointmentId={id}
+                defaultReason={caseData.bookingReason || primaryRx?.chiefComplaints || ''}
                 onSuccess={fetchCaseDetails}
             />
         </div>

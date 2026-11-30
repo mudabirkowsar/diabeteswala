@@ -620,6 +620,44 @@ const ClinicAPI = {
     },
 
 
+// Step 2A: Get doctor-referred cases queue for Clinic Reception
+    // params: { status: 'Pending-Clinic-Booking' | 'Booked-And-Paid' | 'Completed' | 'Cancelled', search: '...', page: 1, limit: 20 }
+    getClinicReferredCasesList: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/booking/referred-cases', {
+            params,
+        });
+        return response.data;
+    },
+
+    // Step 2B: Get full details of a referred case (includes first doctor's vitals, diagnosis & prescriptions)
+    // referralId: MongoDB _id or referralCode (e.g., 'CLN-REF-482190')
+    getClinicReferredCaseDetails: async (referralId) => {
+        const response = await authApi.get(`/api/clinic/booking/referred-cases/${referralId}`);
+        return response.data;
+    },
+
+    // Step 2C: Check target referred doctor's available referred and regular time slots
+    // doctorId: MongoDB _id of the target specialist doctor
+    // date: Optional 'YYYY-MM-DD' string (defaults to today on the backend)
+    getReferredDoctorAvailableSlots: async (doctorId, date) => {
+        const response = await authApi.get(`/api/clinic/doctors/referred-slots/${doctorId}`, {
+            params: date ? { date } : undefined,
+        });
+        return response.data;
+    },
+
+    // Step 2D: Collect fee payment at reception, book the chosen slot & confirm the referred OPD appointment
+    // referralId: MongoDB _id or referralCode (e.g., 'CLN-REF-482190')
+    // bookingData: { appointmentDate: 'YYYY-MM-DD', appointmentTime: '12:00 PM', paymentMethod?: 'Cash' | 'UPI' | 'Card', amount?: 800, transactionReference?: '...', notes?: '...' }
+    confirmAndPayReferredCase: async (referralId, bookingData) => {
+        const response = await authApi.post(
+            `/api/clinic/booking/referred-cases/${referralId}/confirm-and-pay`,
+            bookingData
+        );
+        return response.data;
+    },
+
+
 
 }
 

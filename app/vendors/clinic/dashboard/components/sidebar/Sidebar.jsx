@@ -39,7 +39,7 @@ export default function ClinicSidebar({ sidebarOpen }) {
         { name: "Revenue", route: "/vendors/clinic/dashboard/revenue", icon: FaRupeeSign },
         // { name: "Manage Bank Details", route: "/vendors/clinic/dashboard/managebank", icon: FaUniversity },
         { name: "Appointments", route: "/vendors/clinic/dashboard/appointments", icon: FaCalendarCheck },
-        { name: "Get Referral Appointments", route: "/vendors/clinic/dashboard/getreferralappointments", icon: FaHandHoldingMedical },
+        { name: "Get Referral Appointments", route: "/vendors/clinic/dashboard/getreferralopdappointments", icon: FaHandHoldingMedical },
         { name: "Create Appointment", route: "/vendors/clinic/dashboard/createappointment", icon: FaCreativeCommons },
         // { name: "Add New Doctor", route: "/vendors/clinic/dashboard/addDoctors", icon: FaUserMd },
         { name: "Clinic Doctors", route: "/vendors/clinic/dashboard/clinicdoctor", icon: FaUserMd },
