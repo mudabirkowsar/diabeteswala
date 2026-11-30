@@ -12,13 +12,13 @@ import {
   FaSpinner,
   FaExclamationCircle,
   FaDoorOpen,
-  FaRupeeSign,
-  FaCrown,
   FaUser,
   FaRedoAlt,
   FaSun,
   FaCloudSun,
   FaMoon,
+  FaShareAlt,
+  FaTag,
 } from "react-icons/fa";
 import ClinicAPI from "../../../../../services/ClinicAPI";
 
@@ -50,7 +50,6 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
   // Form states for OPD Settings
   const [isOpdEnabled, setIsOpdEnabled] = useState(true);
   const [cabinNumber, setCabinNumber] = useState("");
-  const [opdFee, setOpdFee] = useState(0);
   const [slotDuration, setSlotDuration] = useState(30);
   const [startTime, setStartTime] = useState("09:00 AM");
   const [endTime, setEndTime] = useState("05:00 PM");
@@ -63,6 +62,9 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
     "Sat",
   ]);
 
+  // Dedicated Referral Slots State (Reserved only for Referral cases)
+  const [referredSlots, setReferredSlots] = useState([]);
+
   // Block Modal Popup State
   const [blockModalSlot, setBlockModalSlot] = useState(null);
   const [blockReason, setBlockReason] = useState("");
@@ -73,7 +75,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
     setTimeout(() => setSuccessMsg(null), 3500);
   };
 
-  // 1. Fetch Doctor OPD Settings and Live Slots
+  // 1. Fetch Doctor OPD Settings, Cabin, Referral Slots & Live Slots
   const fetchSettingsAndSlots = useCallback(
     async (targetDate) => {
       try {
@@ -85,12 +87,11 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
         );
 
         if (res?.success && res.data) {
-          const { doctor: docData, shiftHours, weeklyRoster, liveSlots } = res.data;
+          const { doctor: docData, shiftHours, weeklyRoster } = res.data;
 
           setLiveData(res.data);
           setIsOpdEnabled(docData?.isOpdEnabled ?? true);
           setCabinNumber(docData?.cabinNumber || "");
-          setOpdFee(docData?.opdFee ?? 500);
           setSlotDuration(docData?.slotDuration ?? 30);
 
           if (shiftHours?.startTime12h) {
@@ -102,11 +103,20 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
           }
 
           if (weeklyRoster?.activeDays) {
-            // Map full days to short format if necessary
             const shortList = weeklyRoster.activeDays.map((d) =>
               d.substring(0, 3)
             );
             setAvailableDays(shortList);
+          }
+
+          // Load referred slots array
+          if (Array.isArray(res.data.referredSlots)) {
+            const formattedReferred = res.data.referredSlots.map((item) =>
+              typeof item === "string" ? item : item.time || item.time24
+            );
+            setReferredSlots(formattedReferred);
+          } else {
+            setReferredSlots([]);
           }
         }
       } catch (err) {
@@ -125,9 +135,9 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
     }
   }, [doctor?._id, selectedDate, fetchSettingsAndSlots]);
 
-  // 2. Save OPD Configuration
+  // 2. Save OPD Configuration & Referred Slots
   const handleSaveOpdConfig = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     try {
       setSavingSettings(true);
       setError(null);
@@ -135,11 +145,12 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
       const payload = {
         isOpdEnabled,
         cabinNumber,
-        opdFee: Number(opdFee),
         slotDuration: Number(slotDuration),
         startTime,
         endTime,
         availableDays,
+        referredSlots,
+        unavailableSlots: liveData?.unavailableSlots || [],
       };
 
       const res = await ClinicAPI.configureClinicDoctorOpdSettings(
@@ -148,7 +159,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
       );
 
       if (res?.success) {
-        notify("OPD shift and cabin settings saved successfully!");
+        notify("OPD shifts, cabin & referred slots saved successfully!");
         if (onUpdated) onUpdated(res.data?.doctor || {});
         fetchSettingsAndSlots(selectedDate);
         setActiveTab("slots");
@@ -161,6 +172,63 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
     }
   };
 
+  // 3. One-Click Toggle: Set Slot for Referral Only or Make Regular OPD
+  const handleToggleReferredSlot = async (slot) => {
+    const slotIdentifier = slot.time;
+    const isCurrentlyReferred =
+      slot.isReferredSlot ||
+      slot.slotType === "Referred" ||
+      referredSlots.includes(slot.time) ||
+      (slot.time24 && referredSlots.includes(slot.time24));
+
+    let updatedReferredSlots;
+    if (isCurrentlyReferred) {
+      // Remove from referred slots
+      updatedReferredSlots = referredSlots.filter(
+        (t) => t !== slot.time && t !== slot.time24
+      );
+    } else {
+      // Add to referred slots
+      updatedReferredSlots = [...referredSlots, slot.time];
+    }
+
+    try {
+      setActionLoadingSlot(slot.time);
+      const payload = {
+        isOpdEnabled,
+        cabinNumber,
+        slotDuration: Number(slotDuration),
+        startTime,
+        endTime,
+        availableDays,
+        referredSlots: updatedReferredSlots,
+        unavailableSlots: liveData?.unavailableSlots || [],
+      };
+
+      const res = await ClinicAPI.configureClinicDoctorOpdSettings(
+        doctor._id,
+        payload
+      );
+
+      if (res?.success) {
+        setReferredSlots(updatedReferredSlots);
+        notify(
+          isCurrentlyReferred
+            ? `Slot ${slot.time} converted to Regular OPD.`
+            : `Slot ${slot.time} reserved exclusively for Referral bookings.`
+        );
+        fetchSettingsAndSlots(selectedDate);
+      }
+    } catch (err) {
+      console.error("Failed to toggle referred slot:", err);
+      alert(
+        err.response?.data?.message || "Could not update referral slot status."
+      );
+    } finally {
+      setActionLoadingSlot(null);
+    }
+  };
+
   // Day toggle helper
   const toggleDay = (shortDay) => {
     setAvailableDays((prev) =>
@@ -170,7 +238,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
     );
   };
 
-  // 3. Confirm Block Slot
+  // 4. Confirm Block Slot
   const handleConfirmBlock = async () => {
     if (!blockModalSlot) return;
 
@@ -204,7 +272,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
     }
   };
 
-  // 4. Unblock Slot
+  // 5. Unblock Slot
   const handleUnblockSlot = async (slot) => {
     if (
       !window.confirm(
@@ -240,7 +308,9 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
   const morningSlots = slotsList.filter((s) => s.category === "Morning");
   const afternoonSlots = slotsList.filter((s) => s.category === "Afternoon");
   const eveningSlots = slotsList.filter(
-    (s) => s.category === "Evening" || (!["Morning", "Afternoon"].includes(s.category))
+    (s) =>
+      s.category === "Evening" ||
+      !["Morning", "Afternoon"].includes(s.category)
   );
 
   return (
@@ -306,7 +376,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                 : "border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-50"
             }`}
           >
-            <FaCalendarAlt size={12} /> Live Slots Grid & Blocking
+            <FaCalendarAlt size={12} /> Live Slots Grid & Referral Manager
           </button>
           <button
             onClick={() => setActiveTab("settings")}
@@ -331,13 +401,15 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
             </div>
           ) : activeTab === "slots" ? (
             /* ========================================================== */
-            /* TAB 1: LIVE SLOTS & SLOT BLOCKING                          */
+            /* TAB 1: LIVE SLOTS & REFERRAL RESERVATION                   */
             /* ========================================================== */
             <div className="space-y-6">
               {/* Date Filter & Metrics */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/70 p-4 rounded-3xl border border-slate-100">
                 <div className="flex items-center gap-3">
-                  <div className="text-xs font-bold text-slate-700">Select Date:</div>
+                  <div className="text-xs font-bold text-slate-700">
+                    Select Date:
+                  </div>
                   <input
                     type="date"
                     value={selectedDate}
@@ -362,6 +434,12 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                     <span className="text-[11px] font-bold px-3 py-1 rounded-xl bg-emerald-100 text-emerald-700">
                       Available: {liveData.liveSlots.availableCount || 0}
                     </span>
+                    <span
+                      title="Slots reserved exclusively for referral bookings"
+                      className="text-[11px] font-bold px-3 py-1 rounded-xl bg-purple-100 text-purple-700 border border-purple-200"
+                    >
+                      Referred: {liveData.liveSlots.referredAvailableCount || 0}
+                    </span>
                     <span className="text-[11px] font-bold px-3 py-1 rounded-xl bg-sky-100 text-sky-700">
                       Booked: {liveData.liveSlots.bookedCount || 0}
                     </span>
@@ -375,9 +453,9 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
               {/* Day Closed Alert */}
               {liveData?.liveSlots?.isClosed && (
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-2">
-                  <FaExclamationCircle className="shrink-0" /> Doctor has a weekly
-                  off on {liveData.liveSlots.day}. Slots are currently marked
-                  closed.
+                  <FaExclamationCircle className="shrink-0" /> Doctor has a
+                  weekly off on {liveData.liveSlots.day}. Slots are currently
+                  marked closed.
                 </div>
               )}
 
@@ -385,10 +463,12 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
               {slotsList.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 bg-slate-50/50 rounded-3xl border border-dashed border-slate-200">
                   <FaCalendarAlt className="text-3xl mx-auto mb-2 opacity-50" />
-                  <p className="text-xs font-bold">No slots generated for this date.</p>
+                  <p className="text-xs font-bold">
+                    No slots generated for this date.
+                  </p>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Check if OPD is enabled or shift hours are properly configured in
-                    the &quot;OPD Roster & Shift Hours&quot; tab.
+                    Check if OPD is enabled or shift hours are properly
+                    configured in the &quot;OPD Roster & Shift Hours&quot; tab.
                   </p>
                 </div>
               ) : (
@@ -405,6 +485,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                             key={slot.time24 || slot.time}
                             slot={slot}
                             loading={actionLoadingSlot === slot.time}
+                            onToggleReferred={() => handleToggleReferredSlot(slot)}
                             onBlock={() => {
                               setBlockModalSlot(slot);
                               setBlockReason("");
@@ -429,6 +510,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                             key={slot.time24 || slot.time}
                             slot={slot}
                             loading={actionLoadingSlot === slot.time}
+                            onToggleReferred={() => handleToggleReferredSlot(slot)}
                             onBlock={() => {
                               setBlockModalSlot(slot);
                               setBlockReason("");
@@ -453,6 +535,7 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                             key={slot.time24 || slot.time}
                             slot={slot}
                             loading={actionLoadingSlot === slot.time}
+                            onToggleReferred={() => handleToggleReferredSlot(slot)}
                             onBlock={() => {
                               setBlockModalSlot(slot);
                               setBlockReason("");
@@ -479,7 +562,8 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                     OPD Consultation Status
                   </h4>
                   <p className="text-[11px] text-slate-400">
-                    Enable or disable clinic OPD appointments for Dr. {doctor?.name}
+                    Enable or disable clinic OPD appointments for Dr.{" "}
+                    {doctor?.name}
                   </p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
@@ -493,8 +577,8 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                 </label>
               </div>
 
-              {/* Cabin, Fees, Slot Duration */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {/* Cabin & Slot Duration */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[11px] font-black uppercase text-slate-500 mb-1.5 flex items-center gap-1.5">
                     <FaDoorOpen /> Cabin / Room
@@ -507,20 +591,6 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                     className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 text-xs font-bold text-slate-800 bg-white outline-none focus:border-[#3D3F96]"
                   />
                 </div>
-{/* 
-                <div>
-                  <label className="text-[11px] font-black uppercase text-slate-500 mb-1.5 flex items-center gap-1.5">
-                    <FaRupeeSign /> OPD Fee (₹)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="50"
-                    value={opdFee}
-                    onChange={(e) => setOpdFee(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 text-xs font-bold text-slate-800 bg-white outline-none focus:border-[#3D3F96]"
-                  />
-                </div> */}
 
                 <div>
                   <label className="text-[11px] font-black uppercase text-slate-500 mb-1.5 flex items-center gap-1.5">
@@ -603,6 +673,54 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                 </div>
               </div>
 
+              {/* Dedicated Referral Slots Overview */}
+              <div className="p-4 rounded-3xl bg-purple-50/50 border border-purple-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FaShareAlt className="text-purple-600" />
+                    <div>
+                      <h4 className="text-xs font-black text-slate-800">
+                        Reserved Referral Slots ({referredSlots.length})
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        These slots are reserved exclusively for referral
+                        cases and are not bookable in regular OPD.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {referredSlots.length === 0 ? (
+                  <div className="text-xs text-slate-400 font-semibold italic">
+                    No dedicated referral slots configured. You can mark slots
+                    as &quot;Referral Only&quot; directly in the Live Slots Grid.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {referredSlots.map((time) => (
+                      <span
+                        key={time}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-100 text-purple-700 text-xs font-black border border-purple-200"
+                      >
+                        <FaTag size={9} /> {time}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReferredSlots((prev) =>
+                              prev.filter((t) => t !== time)
+                            )
+                          }
+                          className="hover:text-rose-600 ml-1 text-slate-400"
+                          title="Remove referral reservation"
+                        >
+                          <FaTimes size={10} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Save Button */}
               <div className="pt-2 flex justify-end">
                 <button
@@ -612,7 +730,8 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                 >
                   {savingSettings ? (
                     <>
-                      <FaSpinner className="animate-spin text-sm" /> Saving Settings...
+                      <FaSpinner className="animate-spin text-sm" /> Saving
+                      Settings...
                     </>
                   ) : (
                     <>
@@ -668,8 +787,8 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
                       Block as recurring daily slot
                     </span>
                     <span className="text-[10px] text-slate-400 block">
-                      When checked, this slot will be permanently blocked every day
-                      until unblocked.
+                      When checked, this slot will be permanently blocked every
+                      day until unblocked.
                     </span>
                   </div>
                 </label>
@@ -708,16 +827,19 @@ export default function ManageTiming({ doctor, onClose, onUpdated }) {
 // -------------------------------------------------------------
 // Sub-Component: Individual Slot Card
 // -------------------------------------------------------------
-function SlotCard({ slot, loading, onBlock, onUnblock }) {
+function SlotCard({ slot, loading, onToggleReferred, onBlock, onUnblock }) {
   const isAvailable = slot.status === "Available" || slot.isAvailable;
   const isBooked = slot.status === "Booked";
-  const isBlocked = slot.status === "Blocked" || !isAvailable && !isBooked;
+  const isBlocked = slot.status === "Blocked" || (!isAvailable && !isBooked);
+  const isReferred = slot.isReferredSlot || slot.slotType === "Referred";
 
   return (
     <div
       className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between gap-2.5 ${
         isAvailable
-          ? "bg-white border-slate-200/80 hover:border-emerald-300 hover:shadow-md"
+          ? isReferred
+            ? "bg-purple-50/30 border-purple-200 hover:shadow-md"
+            : "bg-white border-slate-200/80 hover:border-emerald-300 hover:shadow-md"
           : isBooked
           ? "bg-sky-50/50 border-sky-200"
           : "bg-rose-50/40 border-rose-200"
@@ -727,12 +849,12 @@ function SlotCard({ slot, loading, onBlock, onUnblock }) {
         <div>
           <div className="text-xs font-black text-slate-800 flex items-center gap-1.5">
             {slot.time}
-            {slot.isPremium && (
+            {isReferred && (
               <span
-                title="Premium Slot"
-                className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 flex items-center gap-0.5"
+                title="Reserved exclusively for Referral cases"
+                className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200 flex items-center gap-1"
               >
-                <FaCrown size={8} /> +₹{slot.extraFee}
+                <FaShareAlt size={7} /> Referral Only
               </span>
             )}
           </div>
@@ -744,7 +866,9 @@ function SlotCard({ slot, loading, onBlock, onUnblock }) {
         <span
           className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
             isAvailable
-              ? "bg-emerald-100 text-emerald-700"
+              ? isReferred
+                ? "bg-purple-100 text-purple-700"
+                : "bg-emerald-100 text-emerald-700"
               : isBooked
               ? "bg-sky-100 text-sky-700"
               : "bg-rose-100 text-rose-700"
@@ -763,6 +887,11 @@ function SlotCard({ slot, loading, onBlock, onUnblock }) {
           <div className="text-[9px] text-slate-400">
             ID: {slot.bookedDetails.bookingId || slot.bookedDetails.appointmentId}
           </div>
+          {slot.bookedDetails.isReferredCase && (
+            <span className="inline-block mt-1 text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
+              Referred Case
+            </span>
+          )}
         </div>
       )}
 
@@ -774,38 +903,63 @@ function SlotCard({ slot, loading, onBlock, onUnblock }) {
       )}
 
       {/* Action Buttons */}
-      <div className="pt-1 flex items-center justify-between border-t border-slate-100">
-        <span className="text-[10px] font-bold text-slate-600">
-          ₹{slot.totalFee || 0}
-        </span>
-
+      <div className="pt-1.5 flex items-center justify-between border-t border-slate-100 gap-1.5">
+        {/* Toggle Referral Status Button (Only for open available slots) */}
         {isAvailable && (
           <button
             type="button"
-            onClick={onBlock}
+            onClick={onToggleReferred}
             disabled={loading}
-            className="text-[10px] font-black text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1"
+            className={`text-[10px] font-black px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
+              isReferred
+                ? "bg-purple-100 text-purple-700 hover:bg-purple-200"
+                : "bg-slate-100 text-slate-600 hover:bg-purple-50 hover:text-purple-700"
+            }`}
+            title={
+              isReferred
+                ? "Convert back to regular OPD slot"
+                : "Reserve slot exclusively for Referral bookings"
+            }
           >
-            {loading ? <FaSpinner className="animate-spin" /> : <FaBan size={9} />}
-            Block
+            <FaShareAlt size={8} />
+            {isReferred ? "Referral" : "Set Referral"}
           </button>
         )}
 
-        {isBlocked && (
-          <button
-            type="button"
-            onClick={onUnblock}
-            disabled={loading}
-            className="text-[10px] font-black text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1"
-          >
-            {loading ? (
-              <FaSpinner className="animate-spin" />
-            ) : (
-              <FaLockOpen size={9} />
-            )}
-            Unblock
-          </button>
-        )}
+        {/* Block / Unblock Actions */}
+        <div className="flex items-center gap-1 ml-auto">
+          {isAvailable && (
+            <button
+              type="button"
+              onClick={onBlock}
+              disabled={loading}
+              className="text-[10px] font-black text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2 py-1 rounded-lg transition-all flex items-center gap-1"
+            >
+              {loading ? (
+                <FaSpinner className="animate-spin" />
+              ) : (
+                <FaBan size={8} />
+              )}
+              Block
+            </button>
+          )}
+
+          {isBlocked && (
+            <button
+              type="button"
+              onClick={onUnblock}
+              disabled={loading}
+              className="text-[10px] font-black text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1"
+            >
+              {loading ? (
+                <FaSpinner className="animate-spin" />
+              ) : (
+                <FaLockOpen size={8} />
+              )}
+              Unblock
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

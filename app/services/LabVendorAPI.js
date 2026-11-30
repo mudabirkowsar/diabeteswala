@@ -46,7 +46,7 @@ const LabVendorAPI = {
     loginLab: async (credentials) => {
         const response = await publicApi.post('api/auth/provider/login', credentials);
         return response.data;
-    }, 
+    },
 
     // Check whether the logged-in lab is a Standalone-Lab or Clinic-Lab (to configure dashboard tabs)
     getLabAccountType: async () => {
@@ -472,6 +472,29 @@ const LabVendorAPI = {
     // 7. Get phlebotomist profile, vehicle details, and active booking timeline
     getPhlebotomistDetails: async (phlebotomistId) => {
         const response = await authApi.get(`/provider/labs/phlebotomist-detail/${phlebotomistId}`);
+        return response.data;
+    },
+
+
+
+
+
+
+
+    // lab by doctor 
+    // 1. Get all lab test/package requests referred by clinic doctors to the Clinic Lab
+    // params: { priority: 'Routine' | 'Urgent' | 'Emergency', status: 'Sent' | 'Sample Collected' | 'Report-Ready', search: '...', page: 1, limit: 20 }
+    getClinicLabDoctorReferrals: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/lab/doctor-referrals', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 2. Get full details of a doctor-referred lab request by appointment ID or booking ID
+    // appointmentId: MongoDB _id or custom bookingId (e.g., 'DI-ORD-742794')
+    getClinicLabDoctorReferralDetails: async (appointmentId) => {
+        const response = await authApi.get(`/api/clinic/lab/doctor-referrals/${appointmentId}`);
         return response.data;
     },
 

@@ -16,7 +16,7 @@ import {
 import Image from "next/image";
 
 // Adjust this import path according to your project's folder structure
-import LabVendorApi  from "../../../../../services/LabVendorAPI";
+import LabVendorApi from "../../../../../services/LabVendorAPI";
 
 export default function ClinicSidebar({ sidebarOpen }) {
     const pathname = usePathname();
@@ -66,9 +66,8 @@ export default function ClinicSidebar({ sidebarOpen }) {
 
     return (
         <aside
-            className={`flex flex-col h-screen bg-white border-r border-gray-100 transition-all duration-300 ease-in-out overflow-x-hidden overflow-y-auto p-5 select-none shrink-0 ${
-                isExpanded ? "w-[260px]" : "w-20"
-            }`}
+            className={`flex flex-col h-screen bg-white border-r border-gray-100 transition-all duration-300 ease-in-out overflow-x-hidden overflow-y-auto p-5 select-none shrink-0 ${isExpanded ? "w-[260px]" : "w-20"
+                }`}
             onMouseEnter={() => setIsHovering(true)}
             onMouseLeave={() => setIsHovering(false)}
         >
@@ -79,9 +78,8 @@ export default function ClinicSidebar({ sidebarOpen }) {
                     width={145}
                     height={38}
                     alt="Logo"
-                    className={`transition-all duration-300 object-contain ${
-                        isExpanded ? "h-[75px] w-auto" : "h-[35px] w-auto"
-                    }`}
+                    className={`transition-all duration-300 object-contain ${isExpanded ? "h-[75px] w-auto" : "h-[35px] w-auto"
+                        }`}
                 />
             </div>
 
@@ -103,9 +101,8 @@ export default function ClinicSidebar({ sidebarOpen }) {
                                 />
                             )}
                             <IconComponent
-                                className={`text-lg shrink-0 ${
-                                    activeState ? "text-[#3D3F96]" : "text-gray-400 group-hover:text-gray-700"
-                                }`}
+                                className={`text-lg shrink-0 ${activeState ? "text-[#3D3F96]" : "text-gray-400 group-hover:text-gray-700"
+                                    }`}
                             />
                             {isExpanded && <span className="truncate">{item.name}</span>}
                         </Link>
