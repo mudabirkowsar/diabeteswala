@@ -207,6 +207,26 @@ const ClinicDoctorAPI = {
     },
 
 
+    // 1. Get available free clinic doctors to select a specialist for referral
+    // params: { appointmentId: '6afd4f01060bdfb371e5d920', speciality: 'Endocrinology', search: 'Bajirao' }
+    getAvailableDoctorsForReferral: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/available-doctors', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 2. Refer patient to another clinic doctor (Sends request to Clinic Reception queue for slot booking & payment)
+    // referralData: { referredToDoctorId, reason: '...', clinicalNotes: '...', priority: 'Routine' | 'Urgent' | 'Emergency' }
+    referPatientToAnotherDoctor: async (appointmentId, referralData) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/refer-to-doctor`,
+            referralData
+        );
+        return response.data;
+    },
+
+
 
 
 

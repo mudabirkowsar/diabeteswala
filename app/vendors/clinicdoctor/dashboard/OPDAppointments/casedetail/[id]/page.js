@@ -27,13 +27,15 @@ import {
     Play,
     Sparkles,
     FileCheck,
-    Stethoscope
+    Stethoscope,
+    UserCheck
 } from 'lucide-react';
 
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
 import AddVitals from '../components/AddVitals';
 import AddMedicines from '../components/AddMedicines';
 import AddTests from '../components/AddTests';
+import ReferToDoctor from '../components/ReferToDoctor';
 
 export default function ClinicDoctorOpdCaseDetailPage() {
     const params = useParams();
@@ -48,6 +50,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
     const [isVitalsModalOpen, setIsVitalsModalOpen] = useState(false);
     const [isMedicinesModalOpen, setIsMedicinesModalOpen] = useState(false);
     const [isTestsModalOpen, setIsTestsModalOpen] = useState(false);
+    const [isReferModalOpen, setIsReferModalOpen] = useState(false);
 
     const fetchCaseDetails = useCallback(async () => {
         if (!id) return;
@@ -146,7 +149,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
         );
     }
 
-    // Extracted Structures
+    // Extracted Structures with Null Safety
     const patient = caseData.resolvedPatient || {};
     const diabeticProfile = patient.diabeticProfile || {};
     const conditions = diabeticProfile.conditionStatus || {};
@@ -206,7 +209,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                             {isCompleted
                                 ? "This OPD encounter has concluded and doctor shift time is logged."
                                 : isInProgress
-                                ? "Consultation is currently In-Progress. Perform vitals check, prescriptions, and lab orders."
+                                ? "Consultation is currently In-Progress. Perform vitals check, prescriptions, lab orders, or cross-doctor referrals."
                                 : "Patient has checked in. Accept the consultation to mark In-Progress and summon token."}
                         </p>
                     </div>
@@ -247,6 +250,14 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                                 >
                                     <FlaskConical size={14} />
                                     <span>Order Lab Tests</span>
+                                </button>
+
+                                <button
+                                    onClick={() => setIsReferModalOpen(true)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 transition cursor-pointer"
+                                >
+                                    <UserCheck size={14} />
+                                    <span>Refer to Doctor</span>
                                 </button>
 
                                 <button
@@ -703,6 +714,14 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                 isOpen={isTestsModalOpen}
                 onClose={() => setIsTestsModalOpen(false)}
                 appointmentId={id}
+                onSuccess={fetchCaseDetails}
+            />
+
+            <ReferToDoctor
+                isOpen={isReferModalOpen}
+                onClose={() => setIsReferModalOpen(false)}
+                appointmentId={id}
+                defaultClinicalNotes={primaryRx?.doctorSuggestions || ''}
                 onSuccess={fetchCaseDetails}
             />
         </div>
