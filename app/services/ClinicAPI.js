@@ -659,6 +659,39 @@ const ClinicAPI = {
 
 
 
+    // 1. Get live queue of active doctor-initiated bed admission holds with remaining countdown timers
+    getPendingBedAdmissionHolds: async () => {
+        const response = await authApi.get('/api/clinic/booking/admissions/pending-holds');
+        return response.data;
+    },
+
+    // 2. Switch patient's held bed to another available bed before payment (recalculates deposit)
+    // id: admissionAppointmentId or admissionBookingId (e.g., 'CLN-ADM-819203')
+    // newBedIdOrPayload: MongoDB _id of the new bed (e.g. '6a993a4a79347346c5fdc9c6') or { newBedId: '...' }
+    switchAdmissionHeldBed: async (id, newBedIdOrPayload) => {
+        const payload = typeof newBedIdOrPayload === 'string'
+            ? { newBedId: newBedIdOrPayload }
+            : newBedIdOrPayload;
+        const response = await authApi.patch(
+            `/api/clinic/booking/admission/switch-bed/${id}`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 3. Collect admission deposit payment at reception counter, clear hold & officially allot bed (Occupied)
+    // id: admissionAppointmentId or admissionBookingId (e.g., 'CLN-ADM-819203')
+    // paymentData: { paymentMode?: 'Cash' | 'UPI' | 'Card', transactionReference?: 'UPI-4455667788', remarks?: '...' }
+    collectAdmissionDepositAndAllotBed: async (id, paymentData = {}) => {
+        const response = await authApi.patch(
+            `/api/clinic/booking/admission/collect-payment/${id}`,
+            paymentData
+        );
+        return response.data;
+    },
+
+
+
 }
 
 export default ClinicAPI;
