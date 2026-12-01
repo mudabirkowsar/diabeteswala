@@ -196,34 +196,15 @@ export default function ClinicDoctorOpdCaseDetailPage() {
 
                 {/* Clinical Lifecycle Action Strip */}
                 <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-black uppercase tracking-wider text-indigo-600">
-                                Consultation Lifecycle Flow
-                            </span>
-                            {caseData.tokenNumber && (
-                                <span className="font-mono text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                                    Token #{caseData.tokenNumber}
-                                </span>
-                            )}
-                        </div>
-                        <p className="text-xs text-slate-500 font-medium">
-                            {isCompleted
-                                ? "This OPD encounter has concluded and doctor shift time is logged."
-                                : isInProgress
-                                    ? "Consultation is currently In-Progress. Perform vitals check, prescriptions, lab orders, or ward admissions."
-                                    : "Patient has checked in. Accept the consultation to mark In-Progress and summon token."}
-                        </p>
-                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
 
-                    <div className="flex flex-wrap items-center gap-2.5">
                         {!isInProgress && !isCompleted && (
                             <button
                                 onClick={handleStartConsultation}
                                 disabled={actionLoading}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-xs cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm cursor-pointer disabled:opacity-50"
                             >
-                                <Play size={14} />
+                                <Play size={16} />
                                 <span>Start Consultation</span>
                             </button>
                         )}
@@ -232,62 +213,64 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                             <>
                                 <button
                                     onClick={() => setIsVitalsModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
                                 >
-                                    <Activity size={14} />
+                                    <Activity size={16} />
                                     <span>{vitals.bp ? "Edit Vitals" : "Record Vitals"}</span>
                                 </button>
 
                                 <button
                                     onClick={() => setIsMedicinesModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer"
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer"
                                 >
-                                    <Pill size={14} />
+                                    <Pill size={16} />
                                     <span>{primaryRx ? "Edit Prescription" : "Prescribe Rx"}</span>
                                 </button>
 
                                 <button
                                     onClick={() => setIsTestsModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer"
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer"
                                 >
-                                    <FlaskConical size={14} />
+                                    <FlaskConical size={16} />
                                     <span>Order Lab Tests</span>
                                 </button>
 
                                 <button
                                     onClick={() => setIsAdmitModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer"
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer"
                                 >
-                                    <BedDouble size={14} />
+                                    <BedDouble size={16} />
                                     <span>Admit Patient</span>
                                 </button>
 
                                 <button
                                     onClick={() => setIsReferModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 transition cursor-pointer"
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 transition cursor-pointer"
                                 >
-                                    <UserCheck size={14} />
+                                    <UserCheck size={16} />
                                     <span>Refer to Doctor</span>
                                 </button>
 
                                 <button
                                     onClick={handleCompleteConsultation}
                                     disabled={actionLoading}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer disabled:opacity-50"
                                 >
-                                    <FileCheck size={14} />
+                                    <FileCheck size={16} />
                                     <span>Complete Consultation</span>
                                 </button>
                             </>
                         )}
 
                         {isCompleted && (
-                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <CheckCircle2 size={14} /> Completed &amp; Archived
+                            <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 size={16} />
+                                Completed &amp; Archived
                             </span>
                         )}
                     </div>
                 </div>
+
 
                 {/* 1. Master Case Header Card */}
                 <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
