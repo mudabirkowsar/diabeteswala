@@ -28,7 +28,16 @@ import {
     Sparkles,
     FileCheck,
     Stethoscope,
-    UserCheck
+    UserCheck,
+    ArrowRightLeft,
+    Share2,
+    FileText,
+    History,
+    AlertTriangle,
+    BadgeAlert,
+    ChevronDown,
+    ChevronRight,
+    Check
 } from 'lucide-react';
 
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
@@ -53,6 +62,9 @@ export default function ClinicDoctorOpdCaseDetailPage() {
     const [isTestsModalOpen, setIsTestsModalOpen] = useState(false);
     const [isReferModalOpen, setIsReferModalOpen] = useState(false);
     const [isAdmitModalOpen, setIsAdmitModalOpen] = useState(false);
+
+    // Accordion State for Referral Chain
+    const [showReferralChain, setShowReferralChain] = useState(false);
 
     const fetchCaseDetails = useCallback(async () => {
         if (!id) return;
@@ -151,7 +163,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
         );
     }
 
-    // Extracted Structures with Null Safety
+    // Extracted Structures with Safe Null Fallbacks
     const patient = caseData.resolvedPatient || {};
     const diabeticProfile = patient.diabeticProfile || {};
     const conditions = diabeticProfile.conditionStatus || {};
@@ -165,6 +177,15 @@ export default function ClinicDoctorOpdCaseDetailPage() {
     const timeline = caseData.treatmentHistory || [];
     const billing = caseData.billingSummary || {};
     const doctor = caseData.doctorId || {};
+
+    // Referral Specific Data
+    const isReferredCase = caseData.isReferredCase || caseData.categoryTag === 'REFERRED';
+    const referringDoctor = caseData.referredByDoctorId || null;
+    const referralRecord = caseData.referralRecordId || null;
+    const referredFromAppt = caseData.referredFromAppointmentId || null;
+    const previousDoctorRecord = caseData.previousDoctorRecord || null;
+    const combinedClinicalView = caseData.combinedClinicalView || null;
+    const referralChain = caseData.referralChainHistory || [];
 
     const isInProgress = (caseData.status || '').toLowerCase() === 'in-progress';
     const isCompleted = (caseData.status || '').toLowerCase() === 'completed';
@@ -197,7 +218,6 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                 {/* Clinical Lifecycle Action Strip */}
                 <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-3">
-
                         {!isInProgress && !isCompleted && (
                             <button
                                 onClick={handleStartConsultation}
@@ -271,6 +291,87 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                     </div>
                 </div>
 
+                {/* SPECIAL SECTION: Cross-Doctor Referral Dossier Banner (if isReferredCase) */}
+                {isReferredCase && (
+                    <div className="p-6 rounded-3xl bg-gradient-to-r from-teal-50/90 via-emerald-50/60 to-white border border-teal-200/90 shadow-sm space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-teal-200/70 pb-3">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2.5 rounded-2xl bg-teal-600 text-white shadow-xs">
+                                    <ArrowRightLeft size={18} />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <h3 className="text-sm font-black text-teal-950 uppercase tracking-wide">
+                                            Cross-Doctor Clinical Referral
+                                        </h3>
+                                        {referralRecord?.referralCode && (
+                                            <span className="font-mono text-xs font-black text-teal-800 bg-white px-2 py-0.5 rounded-md border border-teal-300">
+                                                {referralRecord.referralCode}
+                                            </span>
+                                        )}
+                                        {referralRecord?.priority && (
+                                            <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${referralRecord.priority === 'Emergency'
+                                                    ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                                    : referralRecord.priority === 'Urgent'
+                                                        ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                                        : 'bg-teal-100 text-teal-800 border-teal-300'
+                                                }`}>
+                                                {referralRecord.priority} Priority
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-teal-700 font-medium mt-0.5">
+                                        This patient was cross-referred to you by a clinic colleague.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {referredFromAppt?.bookingId && (
+                                <div className="text-right text-[11px] font-mono text-slate-500">
+                                    <span>Origin Encounter: </span>
+                                    <strong className="text-slate-900">{referredFromAppt.bookingId}</strong>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                            {/* Referring Doctor Info */}
+                            {referringDoctor && (
+                                <div className="p-3.5 bg-white rounded-2xl border border-teal-200 flex items-center gap-3">
+                                    <div className="w-11 h-11 rounded-xl bg-teal-100 flex items-center justify-center font-bold text-teal-800 text-sm shrink-0 overflow-hidden">
+                                        {referringDoctor.profileImage ? (
+                                            <img src={referringDoctor.profileImage} alt="" className="w-full h-full object-cover" />
+                                        ) : (
+                                            <span>Dr</span>
+                                        )}
+                                    </div>
+                                    <div className="space-y-0.5 truncate">
+                                        <span className="text-[10px] font-black uppercase text-teal-600 block">Referred By</span>
+                                        <strong className="text-slate-900 font-black block truncate">{referringDoctor.name}</strong>
+                                        <span className="text-[11px] text-slate-500 font-semibold block">{referringDoctor.speciality} ({referringDoctor.qualification})</span>
+                                        <span className="text-[10px] text-slate-400 font-mono block">{referringDoctor.phone}</span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Referral Reason */}
+                            <div className="p-3.5 bg-white rounded-2xl border border-teal-200 space-y-1 md:col-span-1">
+                                <span className="text-[10px] font-black uppercase text-teal-600 block">Clinical Reason for Referral</span>
+                                <p className="text-slate-800 font-semibold line-clamp-3">
+                                    {referralRecord?.reason || caseData.referralReason || "Clinical cross-consultation indicated."}
+                                </p>
+                            </div>
+
+                            {/* Referring Doctor Notes / Suggestions */}
+                            <div className="p-3.5 bg-white rounded-2xl border border-teal-200 space-y-1 md:col-span-1">
+                                <span className="text-[10px] font-black uppercase text-teal-600 block">Doctor Handover Notes</span>
+                                <p className="text-slate-700 italic font-medium line-clamp-3">
+                                    {referralRecord?.clinicalNotes || caseData.clinicalNotesFromReferringDoctor || "None specified by referring physician."}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* 1. Master Case Header Card */}
                 <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -288,6 +389,11 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                                 <span className="font-mono font-bold text-xs bg-indigo-50 text-indigo-700 border border-indigo-100 px-2.5 py-0.5 rounded-lg">
                                     {caseData.bookingId}
                                 </span>
+                                {isReferredCase && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-lg">
+                                        <UserCheck size={11} /> Referred Case
+                                    </span>
+                                )}
                                 <span className="text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg border border-slate-200">
                                     {caseData.categoryTag || 'OPD'} • {caseData.consultationType}
                                 </span>
@@ -391,7 +497,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                                         Cardiovascular
                                     </span>
                                 )}
-                                {!conditions.diabetes && !conditions.hypertension && !conditions.asthma && (
+                                {!conditions.diabetes && !conditions.hypertension && !conditions.asthma && !conditions.heartDisease && (
                                     <span className="text-xs text-slate-400 italic">No adverse chronic conditions flagged.</span>
                                 )}
                             </div>
@@ -456,7 +562,65 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                     </div>
                 </div>
 
-                {/* 3. Primary Prescription & Medicines */}
+                {/* SPECIAL SECTION: Previous Doctor's Prescriptions & Clinical Findings (if referred) */}
+                {previousDoctorRecord && (
+                    <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <div className="flex items-center gap-2">
+                                <Stethoscope size={18} className="text-teal-600" />
+                                <div>
+                                    <h2 className="text-sm font-black text-slate-900">
+                                        Referring Doctor’s Rx &amp; Clinical Record
+                                    </h2>
+                                    <span className="text-[11px] text-slate-400 font-medium">
+                                        Prescribed by {previousDoctorRecord.doctor?.name || "Referring Doctor"} • {previousDoctorRecord.bookingId}
+                                    </span>
+                                </div>
+                            </div>
+                            <span className="text-[10px] font-mono font-bold bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded-md">
+                                Previous Consultation
+                            </span>
+                        </div>
+
+                        {/* Previous Doctor's Medicines */}
+                        {previousDoctorRecord.prescriptions?.[0]?.medicines?.length > 0 ? (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse text-xs">
+                                    <thead>
+                                        <tr className="border-b border-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                                            <th className="py-2.5 px-3">Medication</th>
+                                            <th className="py-2.5 px-3">Dosage</th>
+                                            <th className="py-2.5 px-3">Frequency / Time</th>
+                                            <th className="py-2.5 px-3">Duration</th>
+                                            <th className="py-2.5 px-3">Instructions</th>
+                                            <th className="py-2.5 px-3 text-right">Pharmacy Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 font-medium">
+                                        {previousDoctorRecord.prescriptions[0].medicines.map((med, idx) => (
+                                            <tr key={idx} className="hover:bg-slate-50/50">
+                                                <td className="py-3 px-3 font-bold text-slate-900">{med.name}</td>
+                                                <td className="py-3 px-3 font-mono font-bold text-teal-700">{med.dose || med.doseInterval}</td>
+                                                <td className="py-3 px-3 text-slate-600">{med.time || med.frequency}</td>
+                                                <td className="py-3 px-3 font-mono text-slate-700">{med.duration}</td>
+                                                <td className="py-3 px-3 text-slate-500 italic">{med.instructions}</td>
+                                                <td className="py-3 px-3 text-right">
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                        <Check size={10} /> Dispatched
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <p className="text-xs text-slate-400 italic">No prescriptions recorded in the previous doctor's encounter.</p>
+                        )}
+                    </div>
+                )}
+
+                {/* 3. Primary Prescription & Current Medicines */}
                 {primaryRx && (
                     <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -514,6 +678,120 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                                 {primaryRx.adviceGiven && (
                                     <p><strong className="text-indigo-950 font-bold">Doctor Advice:</strong> {primaryRx.adviceGiven}</p>
                                 )}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* SPECIAL SECTION: Cumulative Clinical History (combinedClinicalView) */}
+                {combinedClinicalView && (combinedClinicalView.allMedicinesHistory?.length > 0 || combinedClinicalView.allLabTestsHistory?.length > 0) && (
+                    <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                                <History size={16} className="text-indigo-600" />
+                                Cumulative Medication &amp; Diagnostic History (All Doctors)
+                            </h2>
+                            <span className="text-[11px] font-bold text-slate-400">
+                                Combined Patient History
+                            </span>
+                        </div>
+
+                        {/* All Medicines History */}
+                        {combinedClinicalView.allMedicinesHistory?.length > 0 && (
+                            <div className="space-y-2">
+                                <span className="text-[11px] font-black uppercase text-slate-400 block tracking-wider">
+                                    All Prescribed Medicines
+                                </span>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {combinedClinicalView.allMedicinesHistory.map((med, idx) => (
+                                        <div key={idx} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                                            <div className="flex items-center justify-between">
+                                                <strong className="text-slate-900 font-bold">{med.name}</strong>
+                                                <span className="font-mono text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded font-bold">
+                                                    {med.dose || med.doseInterval}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-[10px] text-slate-500">
+                                                <span>Prescribed by: <strong className="text-slate-700">{med.prescribedByDoctor || "Clinic Doctor"}</strong></span>
+                                                <span className="font-mono">{med.sourceBookingId}</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* All Lab Tests History */}
+                        {combinedClinicalView.allLabTestsHistory?.length > 0 && (
+                            <div className="space-y-2 pt-2 border-t border-slate-100">
+                                <span className="text-[11px] font-black uppercase text-slate-400 block tracking-wider">
+                                    All Ordered Lab Tests
+                                </span>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {combinedClinicalView.allLabTestsHistory.map((test, idx) => (
+                                        <div key={idx} className="p-3 rounded-2xl bg-purple-50/50 border border-purple-200 text-xs space-y-1">
+                                            <div className="flex items-center justify-between">
+                                                <strong className="text-slate-900 font-bold">{test.name}</strong>
+                                                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-purple-100 text-purple-800">
+                                                    {test.priority || "Routine"}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-[10px] text-slate-500">
+                                                <span>Ordered by: <strong className="text-slate-700">{test.prescribedByDoctor || "Doctor"}</strong></span>
+                                                <span className="font-mono">₹{test.price}</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* SPECIAL SECTION: Referral Chain Timeline (referralChainHistory) */}
+                {referralChain.length > 0 && (
+                    <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowReferralChain(!showReferralChain)}
+                            className="w-full flex items-center justify-between text-left cursor-pointer"
+                        >
+                            <div className="flex items-center gap-2">
+                                <Share2 size={16} className="text-teal-600" />
+                                <h2 className="text-sm font-black text-slate-900">
+                                    Full Referral Chain &amp; Treatment Journey ({referralChain.length} Consultations)
+                                </h2>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-teal-700">
+                                <span>{showReferralChain ? "Hide Details" : "View Chain"}</span>
+                                {showReferralChain ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                            </div>
+                        </button>
+
+                        {showReferralChain && (
+                            <div className="space-y-4 pt-3 border-t border-slate-100">
+                                {referralChain.map((step, idx) => (
+                                    <div key={idx} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-[10px]">
+                                                    {idx + 1}
+                                                </span>
+                                                <strong className="text-slate-900 font-bold">{step.doctor?.name}</strong>
+                                                <span className="text-slate-500">({step.doctor?.speciality})</span>
+                                            </div>
+                                            <span className="font-mono text-[10px] text-slate-500 font-bold">{step.bookingId}</span>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-600">
+                                            <div>
+                                                <span className="font-bold">Chief Complaint:</span> {step.clinicalSummary?.chiefComplaint || "N/A"}
+                                            </div>
+                                            <div>
+                                                <span className="font-bold">Diagnosis:</span> {step.clinicalSummary?.diagnosis || "N/A"}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         )}
                     </div>
@@ -660,7 +938,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                 </div>
 
                 {/* 6. Billing Summary Strip */}
-                <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                {/* <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl border border-emerald-100">
                             <CreditCard size={20} />
@@ -682,7 +960,7 @@ export default function ClinicDoctorOpdCaseDetailPage() {
                             <div>Transaction ID: <span className="text-slate-800 font-semibold">{billing.paymentDetails.razorpayPaymentId || 'N/A'}</span></div>
                         </div>
                     )}
-                </div>
+                </div> */}
 
             </div>
 
