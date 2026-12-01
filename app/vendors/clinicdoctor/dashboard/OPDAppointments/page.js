@@ -174,7 +174,7 @@ export default function ClinicDoctorOpdAppointmentsPage() {
         };
     }, [appointments]);
 
-    // Navigate to Case Dossier Details
+    // Navigate to Case Dossier Details (Always goes to casedetail)
     const handleNavigateToDetail = (appointmentId) => {
         if (!appointmentId) {
             toast.error('Invalid appointment record');
@@ -398,12 +398,13 @@ export default function ClinicDoctorOpdAppointmentsPage() {
                                 key={tab.id}
                                 type="button"
                                 onClick={() => handleTabChange(tab.id)}
-                                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-xs font-bold transition whitespace-nowrap cursor-pointer shadow-xs ${isSelected
-                                    ? tab.id === 'referred'
-                                        ? 'bg-teal-600 text-white border-teal-600 shadow-teal-100 ring-2 ring-teal-500/20'
-                                        : 'bg-indigo-600 text-white border-indigo-600 shadow-indigo-100 ring-2 ring-indigo-500/20'
-                                    : 'bg-white text-slate-700 border-slate-200/80 hover:bg-slate-50 hover:border-slate-300'
-                                    }`}
+                                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-xs font-bold transition whitespace-nowrap cursor-pointer shadow-xs ${
+                                    isSelected
+                                        ? tab.id === 'referred'
+                                            ? 'bg-teal-600 text-white border-teal-600 shadow-teal-100 ring-2 ring-teal-500/20'
+                                            : 'bg-indigo-600 text-white border-indigo-600 shadow-indigo-100 ring-2 ring-indigo-500/20'
+                                        : 'bg-white text-slate-700 border-slate-200/80 hover:bg-slate-50 hover:border-slate-300'
+                                }`}
                             >
                                 <Icon size={14} className={isSelected ? 'text-white' : tab.color} />
                                 <span>{tab.label}</span>
@@ -527,7 +528,7 @@ export default function ClinicDoctorOpdAppointmentsPage() {
                                         const isInProgress = statusLower === 'in-progress';
                                         const isCompleted = statusLower === 'completed';
                                         const isCancelled = statusLower.includes('cancel');
-                                        const isReferred = item.isReferredCase || item.categoryTag === 'REFERRED';
+                                        const isReferred = Boolean(item.isReferredCase || item.categoryTag === 'REFERRED');
                                         const isNextInQueue =
                                             !item.isTokenSkipped &&
                                             tokenStr &&
@@ -538,14 +539,15 @@ export default function ClinicDoctorOpdAppointmentsPage() {
                                             <tr
                                                 key={item._id}
                                                 onClick={() => handleNavigateToDetail(item._id)}
-                                                className={`transition cursor-pointer group ${isInProgress
-                                                    ? 'bg-emerald-50/40 hover:bg-emerald-50/70'
-                                                    : isReferred
+                                                className={`transition cursor-pointer group ${
+                                                    isInProgress
+                                                        ? 'bg-emerald-50/40 hover:bg-emerald-50/70'
+                                                        : isReferred
                                                         ? 'bg-teal-50/20 hover:bg-teal-50/50'
                                                         : item.isTokenSkipped
-                                                            ? 'bg-amber-50/25 hover:bg-amber-50/50'
-                                                            : 'hover:bg-indigo-50/40'
-                                                    }`}
+                                                        ? 'bg-amber-50/25 hover:bg-amber-50/50'
+                                                        : 'hover:bg-indigo-50/40'
+                                                }`}
                                             >
                                                 {/* Token & Cabin */}
                                                 <td className="py-4 px-5 align-top">
@@ -553,16 +555,17 @@ export default function ClinicDoctorOpdAppointmentsPage() {
                                                         {tokenStr ? (
                                                             <div className="flex items-center gap-2 flex-wrap">
                                                                 <span
-                                                                    className={`inline-flex items-center gap-1 font-mono font-black text-sm px-2.5 py-1 rounded-xl border ${isInProgress
-                                                                        ? 'bg-emerald-600 text-white border-emerald-600'
-                                                                        : item.isTokenSkipped
+                                                                    className={`inline-flex items-center gap-1 font-mono font-black text-sm px-2.5 py-1 rounded-xl border ${
+                                                                        isInProgress
+                                                                            ? 'bg-emerald-600 text-white border-emerald-600'
+                                                                            : item.isTokenSkipped
                                                                             ? 'bg-amber-100 text-amber-800 border-amber-300'
                                                                             : isNextInQueue
-                                                                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                                                                : isReferred
-                                                                                    ? 'bg-teal-100 text-teal-900 border-teal-300'
-                                                                                    : 'bg-slate-100 text-slate-900 border-slate-200'
-                                                                        }`}
+                                                                            ? 'bg-indigo-600 text-white border-indigo-600'
+                                                                            : isReferred
+                                                                            ? 'bg-teal-100 text-teal-900 border-teal-300'
+                                                                            : 'bg-slate-100 text-slate-900 border-slate-200'
+                                                                    }`}
                                                                 >
                                                                     <Hash size={12} />
                                                                     {tokenStr}
@@ -782,10 +785,11 @@ export default function ClinicDoctorOpdAppointmentsPage() {
                                                             ₹{item.totalAmount || 0}
                                                         </span>
                                                         <span
-                                                            className={`block text-[10px] font-bold ${(item.paymentStatus || '').toLowerCase() === 'paid'
-                                                                ? 'text-emerald-600'
-                                                                : 'text-amber-600'
-                                                                }`}
+                                                            className={`block text-[10px] font-bold ${
+                                                                (item.paymentStatus || '').toLowerCase() === 'paid'
+                                                                    ? 'text-emerald-600'
+                                                                    : 'text-amber-600'
+                                                            }`}
                                                         >
                                                             {item.paymentStatus || 'Pending'}
                                                         </span>
@@ -797,7 +801,7 @@ export default function ClinicDoctorOpdAppointmentsPage() {
                                                     {getStatusBadge(item.status)}
                                                 </td>
 
-                                                {/* Action: Call in Cabin / View All Details */}
+                                                {/* Action: Call in Cabin / View All Details (Direct Navigation) */}
                                                 <td className="py-4 px-5 text-right align-top">
                                                     <button
                                                         type="button"
@@ -805,12 +809,13 @@ export default function ClinicDoctorOpdAppointmentsPage() {
                                                             e.stopPropagation();
                                                             handleNavigateToDetail(item._id);
                                                         }}
-                                                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition shadow-2xs text-[11px] font-bold cursor-pointer whitespace-nowrap ${!isCompleted && !isCancelled
-                                                            ? isReferred
-                                                                ? 'bg-teal-600 hover:bg-teal-700 text-white border border-teal-600'
-                                                                : 'bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600'
-                                                            : 'bg-slate-100 group-hover:bg-indigo-600 text-slate-700 group-hover:text-white border border-slate-200/80 group-hover:border-indigo-600'
-                                                            }`}
+                                                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition shadow-2xs text-[11px] font-bold cursor-pointer whitespace-nowrap ${
+                                                            !isCompleted && !isCancelled
+                                                                ? isReferred
+                                                                    ? 'bg-teal-600 hover:bg-teal-700 text-white border border-teal-600'
+                                                                    : 'bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-600'
+                                                                : 'bg-slate-100 group-hover:bg-indigo-600 text-slate-700 group-hover:text-white border border-slate-200/80 group-hover:border-indigo-600'
+                                                        }`}
                                                     >
                                                         {!isCompleted && !isCancelled ? (
                                                             <>
