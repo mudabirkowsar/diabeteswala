@@ -46,20 +46,17 @@ const ClinicDoctorAPI = {
             localStorage.removeItem('clinicDoctorToken');
         }
     },
-
     // 1. Submit a leave application (startDate must be tomorrow onwards; format: YYYY-MM-DD)
     // leaveData: { startDate: '2026-11-25', endDate: '2026-11-26', reason: 'Attending Conference' }
     applyClinicDoctorLeave: async (leaveData) => {
         const response = await authApi.post('/api/clinic/doctor-panel/leaves/apply', leaveData);
         return response.data;
     },
-
     // 2. Fetch all leave applications submitted by the logged-in clinic doctor (newest first)
     getClinicDoctorLeaves: async () => {
         const response = await authApi.get('/api/clinic/doctor-panel/leaves');
         return response.data;
     },
-
     // Get logged-in clinic doctor's OPD fees, cabin, shift schedule, weekly roster & live slot grid
     // date: Optional 'YYYY-MM-DD' string (defaults to today on the backend)
     getMyOpdScheduleAndSlots: async (date) => {
@@ -68,7 +65,6 @@ const ClinicDoctorAPI = {
         });
         return response.data;
     },
-
     // 1. Get lightweight OPD appointments list for the logged-in doctor (supports status shortcuts, date & search)
     // params: { status: 'active' | 'history', date: 'YYYY-MM-DD' | 'today' | 'all', search: '...', page: 1, limit: 20 }
     getClinicDoctorOpdAppointments: async (params = {}) => {
@@ -77,19 +73,12 @@ const ClinicDoctorAPI = {
         });
         return response.data;
     },
-
     // 2. Get complete 360° clinical, prescription, referral & vitals details of a single OPD visit
     // id: MongoDB _id or custom bookingId (e.g., 'DI-ORD-742794')
     getClinicDoctorOpdAppointmentDetails: async (id) => {
         const response = await authApi.get(`/api/clinic/doctor-panel/opd/appointments/${id}`);
         return response.data;
     },
-
-
-
-
-
-
     // 1. Get lightweight Emergency appointments list for the logged-in doctor (triage level, bed/ward, ambulance status)
     // params: { status: 'active' | 'history', date: 'YYYY-MM-DD' | 'today' | 'all', search: '...', page: 1, limit: 20 }
     getClinicDoctorEmergencyAppointments: async (params = {}) => {
@@ -98,17 +87,123 @@ const ClinicDoctorAPI = {
         });
         return response.data;
     },
-
     // 2. Get full 360° details of a single Emergency case (ambulance, observation bed, vitals, triage notes, prescriptions)
     // id: MongoDB _id or custom bookingId (e.g., 'CLN-EMG-901234')
     getClinicDoctorEmergencyAppointmentDetails: async (id) => {
         const response = await authApi.get(`/api/clinic/doctor-panel/emergency/appointments/${id}`);
         return response.data;
     },
+    // Step 1: Start OPD Consultation (Marks In-Progress & alerts next waiting token)
+    startOpdConsultation: async (appointmentId) => {
+        const response = await authApi.patch(`/api/clinic/doctor-panel/appointments/${appointmentId}/start-consultation`);
+        return response.data;
+    },
+    // Step 2: Add or update patient vitals during OPD consultation
+    // vitalsData: { bp: '120/80', pulse: '76', temp: '98.6 F', spo2: '99%', notes: '...' }
+    updateOpdPatientVitals: async (appointmentId, vitalsData) => {
+        const response = await authApi.patch(`/api/clinic/doctor-panel/appointments/${appointmentId}/vitals`, vitalsData);
+        return response.data;
+    },
+    // Step 3: Browse/Search medicines from full database catalog (flags inClinicPharmacy: true)
+    // params: { search: 'metformin', page: 1, limit: 50, all: 'false' }
+    getOpdMedicinesCatalog: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/medicines', {
+            params,
+        });
+        return response.data;
+    },
+    // Step 4: Browse/Search all lab tests and packages from full master catalog & clinic lab
+    // params: { search: 'hba1c', category: 'Pathology' }
+    getOpdLabTestsCatalog: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/lab-tests', {
+            params,
+        });
+        return response.data;
+    },
+    // Step 5: Save structured OPD prescription (medicines, timing schedule, doctorSuggestions)
+    // Supports JSON payload or FormData (if uploading prescriptionPdf)
+    saveOpdPrescription: async (appointmentId, prescriptionData) => {
+        const isFormData = prescriptionData instanceof FormData;
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/prescribe`,
+            prescriptionData,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
+    // Step 6: Send prescribed medicines directly to the attached Clinic Pharmacy
+    // payload: { prescriptionId, notes: '...', medicines: [...] }
+    sendOpdPrescriptionToPharmacy: async (appointmentId, payload) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/send-to-pharmacy`,
+            payload
+        );
+        return response.data;
+    },
+    // Step 7: Send advised lab tests/packages directly to the attached Clinic Lab
+    // payload: { priority: 'Routine' | 'Urgent', notes: '...', tests: [{ testId, packageId, name, price, instructions }] }
+    sendOpdReferralToLab: async (appointmentId, payload) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/send-to-lab`,
+            payload
+        );
+        return response.data;
+    },
+    // Step 9: Complete OPD Consultation (Closes shift duration & summons next token)
+    // payload: { consultationNotes?: '...', advice?: '...' }
+    completeOpdConsultation: async (appointmentId, payload = {}) => {
+        const response = await authApi.patch(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/complete-consultation`,
+            payload
+        );
+        return response.data;
+    },
+    // 1. Get available free clinic doctors to select a specialist for referral
+    // params: { appointmentId: '6afd4f01060bdfb371e5d920', speciality: 'Endocrinology', search: 'Bajirao' }
+    getAvailableDoctorsForReferral: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/available-doctors', {
+            params,
+        });
+        return response.data;
+    },
+    // 2. Refer patient to another clinic doctor (Sends request to Clinic Reception queue for slot booking & payment)
+    // referralData: { referredToDoctorId, reason: '...', clinicalNotes: '...', priority: 'Routine' | 'Urgent' | 'Emergency' }
+    referPatientToAnotherDoctor: async (appointmentId, referralData) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/refer-to-doctor`,
+            referralData
+        );
+        return response.data;
+    },
+    // 1. Get all active wards and available beds in the clinic (includes bedHoldDurationMinutes)
+    getAvailableClinicWardsAndBeds: async () => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/available-beds');
+        return response.data;
+    },
+    // 2. Refer patient for IPD admission & reserve selected bed on temporary hold (10/20/30 mins)
+    // appointmentId: Source OPD Appointment MongoDB _id or bookingId (e.g., 'DI-ORD-742794')
+    // admissionData: { bedId?: '...', stayDuration?: 2, triageLevel?: 'Urgent', bookingReason?: '...', wardType?: 'ICU' }
+    referPatientForAdmissionWithBedHold: async (appointmentId, admissionData = {}) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/refer-admission`,
+            admissionData
+        );
+        return response.data;
+    },
 
 
 
 
+
+
+
+
+
+
+
+    
 
     // 1. Get lightweight IPD (Admission) cases list for the logged-in doctor (ward, bed number, stay dates)
     // params: { status: 'active' | 'history', date: 'YYYY-MM-DD' | 'today' | 'all', search: '...', page: 1, limit: 20 }
@@ -131,118 +226,16 @@ const ClinicDoctorAPI = {
 
 
 
-    // Step 1: Start OPD Consultation (Marks In-Progress & alerts next waiting token)
-    startOpdConsultation: async (appointmentId) => {
-        const response = await authApi.patch(`/api/clinic/doctor-panel/appointments/${appointmentId}/start-consultation`);
-        return response.data;
-    },
-
-    // Step 2: Add or update patient vitals during OPD consultation
-    // vitalsData: { bp: '120/80', pulse: '76', temp: '98.6 F', spo2: '99%', notes: '...' }
-    updateOpdPatientVitals: async (appointmentId, vitalsData) => {
-        const response = await authApi.patch(`/api/clinic/doctor-panel/appointments/${appointmentId}/vitals`, vitalsData);
-        return response.data;
-    },
-
-    // Step 3: Browse/Search medicines from full database catalog (flags inClinicPharmacy: true)
-    // params: { search: 'metformin', page: 1, limit: 50, all: 'false' }
-    getOpdMedicinesCatalog: async (params = {}) => {
-        const response = await authApi.get('/api/clinic/doctor-panel/appointments/medicines', {
-            params,
-        });
-        return response.data;
-    },
-
-    // Step 4: Browse/Search all lab tests and packages from full master catalog & clinic lab
-    // params: { search: 'hba1c', category: 'Pathology' }
-    getOpdLabTestsCatalog: async (params = {}) => {
-        const response = await authApi.get('/api/clinic/doctor-panel/appointments/lab-tests', {
-            params,
-        });
-        return response.data;
-    },
-
-    // Step 5: Save structured OPD prescription (medicines, timing schedule, doctorSuggestions)
-    // Supports JSON payload or FormData (if uploading prescriptionPdf)
-    saveOpdPrescription: async (appointmentId, prescriptionData) => {
-        const isFormData = prescriptionData instanceof FormData;
-        const response = await authApi.post(
-            `/api/clinic/doctor-panel/appointments/${appointmentId}/prescribe`,
-            prescriptionData,
-            {
-                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
-            }
-        );
-        return response.data;
-    },
-
-    // Step 6: Send prescribed medicines directly to the attached Clinic Pharmacy
-    // payload: { prescriptionId, notes: '...', medicines: [...] }
-    sendOpdPrescriptionToPharmacy: async (appointmentId, payload) => {
-        const response = await authApi.post(
-            `/api/clinic/doctor-panel/appointments/${appointmentId}/send-to-pharmacy`,
-            payload
-        );
-        return response.data;
-    },
-
-    // Step 7: Send advised lab tests/packages directly to the attached Clinic Lab
-    // payload: { priority: 'Routine' | 'Urgent', notes: '...', tests: [{ testId, packageId, name, price, instructions }] }
-    sendOpdReferralToLab: async (appointmentId, payload) => {
-        const response = await authApi.post(
-            `/api/clinic/doctor-panel/appointments/${appointmentId}/send-to-lab`,
-            payload
-        );
-        return response.data;
-    },
-
-    // Step 9: Complete OPD Consultation (Closes shift duration & summons next token)
-    // payload: { consultationNotes?: '...', advice?: '...' }
-    completeOpdConsultation: async (appointmentId, payload = {}) => {
-        const response = await authApi.patch(
-            `/api/clinic/doctor-panel/appointments/${appointmentId}/complete-consultation`,
-            payload
-        );
-        return response.data;
-    },
 
 
-    // 1. Get available free clinic doctors to select a specialist for referral
-    // params: { appointmentId: '6afd4f01060bdfb371e5d920', speciality: 'Endocrinology', search: 'Bajirao' }
-    getAvailableDoctorsForReferral: async (params = {}) => {
-        const response = await authApi.get('/api/clinic/doctor-panel/appointments/available-doctors', {
-            params,
-        });
-        return response.data;
-    },
-
-    // 2. Refer patient to another clinic doctor (Sends request to Clinic Reception queue for slot booking & payment)
-    // referralData: { referredToDoctorId, reason: '...', clinicalNotes: '...', priority: 'Routine' | 'Urgent' | 'Emergency' }
-    referPatientToAnotherDoctor: async (appointmentId, referralData) => {
-        const response = await authApi.post(
-            `/api/clinic/doctor-panel/appointments/${appointmentId}/refer-to-doctor`,
-            referralData
-        );
-        return response.data;
-    },
 
 
-    // 1. Get all active wards and available beds in the clinic (includes bedHoldDurationMinutes)
-    getAvailableClinicWardsAndBeds: async () => {
-        const response = await authApi.get('/api/clinic/doctor-panel/appointments/available-beds');
-        return response.data;
-    },
 
-    // 2. Refer patient for IPD admission & reserve selected bed on temporary hold (10/20/30 mins)
-    // appointmentId: Source OPD Appointment MongoDB _id or bookingId (e.g., 'DI-ORD-742794')
-    // admissionData: { bedId?: '...', stayDuration?: 2, triageLevel?: 'Urgent', bookingReason?: '...', wardType?: 'ICU' }
-    referPatientForAdmissionWithBedHold: async (appointmentId, admissionData = {}) => {
-        const response = await authApi.post(
-            `/api/clinic/doctor-panel/appointments/${appointmentId}/refer-admission`,
-            admissionData
-        );
-        return response.data;
-    },
+
+
+
+
+
 
 
 
