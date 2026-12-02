@@ -76,7 +76,7 @@ const ClinicDoctorAPI = {
             params,
         });
         return response.data;
-    }, 
+    },
 
     // 2. Get complete 360° clinical, prescription, referral & vitals details of a single OPD visit
     // id: MongoDB _id or custom bookingId (e.g., 'DI-ORD-742794')
@@ -126,7 +126,7 @@ const ClinicDoctorAPI = {
         return response.data;
     },
 
-    
+
 
 
 
@@ -226,8 +226,23 @@ const ClinicDoctorAPI = {
         return response.data;
     },
 
-    
 
+    // 1. Get all active wards and available beds in the clinic (includes bedHoldDurationMinutes)
+    getAvailableClinicWardsAndBeds: async () => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/available-beds');
+        return response.data;
+    },
+
+    // 2. Refer patient for IPD admission & reserve selected bed on temporary hold (10/20/30 mins)
+    // appointmentId: Source OPD Appointment MongoDB _id or bookingId (e.g., 'DI-ORD-742794')
+    // admissionData: { bedId?: '...', stayDuration?: 2, triageLevel?: 'Urgent', bookingReason?: '...', wardType?: 'ICU' }
+    referPatientForAdmissionWithBedHold: async (appointmentId, admissionData = {}) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${appointmentId}/refer-admission`,
+            admissionData
+        );
+        return response.data;
+    },
 
 
 
