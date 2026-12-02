@@ -203,7 +203,7 @@ const ClinicDoctorAPI = {
 
 
 
-    
+
 
     // 1. Get lightweight IPD (Admission) cases list for the logged-in doctor (ward, bed number, stay dates)
     // params: { status: 'active' | 'history', date: 'YYYY-MM-DD' | 'today' | 'all', search: '...', page: 1, limit: 20 }
@@ -218,6 +218,143 @@ const ClinicDoctorAPI = {
     // id: MongoDB _id or custom bookingId (e.g., 'CLN-ADM-398989')
     getClinicDoctorIpdAppointmentDetails: async (id) => {
         const response = await authApi.get(`/api/clinic/doctor-panel/ipd/appointments/${id}`);
+        return response.data;
+    },
+
+    // 3. Start IPD Inpatient Care (Sets In-Progress, bed status to Occupied, and logs shift start)
+    // notes: Optional clinical note string e.g. 'Patient admitted on Bed S-03, starting post-op observation'
+    startIpdInpatientCare: async (id, notes = '') => {
+        const response = await authApi.patch(`/api/clinic/doctor-panel/ipd/appointments/${id}/start`, {
+            notes,
+        });
+        return response.data;
+    },
+
+    // 4. Add / Update IPD Patient Vitals
+    // vitalsData: { bp: '130/84', pulse: '80', temp: '98.8 F', spo2: '98%', notes: '...' }
+    updateIpdPatientVitals: async (id, vitalsData) => {
+        const response = await authApi.patch(`/api/clinic/doctor-panel/appointments/${id}/vitals`, vitalsData);
+        return response.data;
+    },
+
+    // 5. Get All Medicines from Full Database Catalog (flags inClinicPharmacy: true)
+    // params: { search: 'dolo', page: 1, limit: 50, all: 'false' }
+    getIpdMedicinesCatalog: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/medicines', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 6. Get All Lab Tests & Packages from Full Database Catalog (flags inClinicLab: true)
+    // params: { search: 'cbc', category: 'Pathology' }
+    getIpdLabTestsCatalog: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/lab-tests', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 7. Prescribe IPD Patient (Primary Doctor or Bedside Doctor)
+    // Supports JSON payload or FormData (if uploading prescriptionPdf)
+    prescribeIpdPatient: async (id, prescriptionData) => {
+        const isFormData = prescriptionData instanceof FormData;
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${id}/prescribe`,
+            prescriptionData,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
+
+    // 8. Send Prescribed Medicines directly to Clinic Pharmacy for IPD dispensing
+    // payload: { prescriptionId, notes: '...', medicines: [...] }
+    sendIpdPrescriptionToPharmacy: async (id, payload) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${id}/send-to-pharmacy`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 9. Send Lab Tests / Packages directly to Clinic Lab for IPD bedside sample collection
+    // payload: { priority: 'Urgent', notes: '...', tests: [{ testId, packageId, name, price, instructions }] }
+    sendIpdReferralToLab: async (id, payload) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${id}/send-to-lab`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 10. Get Available Free Clinic Doctors (for IPD Case Transfer or Bedside Call)
+    // params: { appointmentId: '...', speciality: 'Endocrinology', search: 'Bajirao' }
+    getAvailableClinicDoctorsForIpd: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/appointments/available-doctors', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 11. Initiate Full IPD Case Transfer (Primary Doctor → Target Doctor)
+    // payload: { toDoctorId, reason: 'Shift ending...', priority: 'Urgent' }
+    initiateIpdCaseTransfer: async (id, payload) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/ipd/appointments/${id}/transfer`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 12. Respond to Incoming IPD Case Transfer (Target Doctor)
+    // payload: { action: 'Accept', notes?: '...' } OR { action: 'Reject', reason: '...' }
+    respondToIpdCaseTransfer: async (id, payload) => {
+        const response = await authApi.patch(
+            `/api/clinic/doctor-panel/ipd/appointments/${id}/transfer/respond`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 13. Call Secondary Doctor Bedside (Primary Doctor)
+    // payload: { secondaryDoctorId, roleType: 'Secondary-Doctor', requestReason: '...', patientCondition: 'Stable', priority: 'Urgent' }
+    callSecondaryDoctorBedside: async (id, payload) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${id}/add-secondary-doctor`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 14. Secondary / Bedside Doctor Responds to Bedside Request
+    // payload: { action: 'Accept' } OR { action: 'Reject', rejectionReason: '...' }
+    respondToBedsideRequest: async (id, payload) => {
+        const response = await authApi.patch(
+            `/api/clinic/doctor-panel/appointments/${id}/secondary-doctor/respond`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 15. Secondary / Bedside Doctor Submits Treatment, Vitals & Recommended Medicines
+    // payload: { observation, patientCondition, priorityRating, vitals: { bp, pulse, temp, spo2 }, recommendedMedicines: [...], markCompleted: true }
+    submitBedsideTreatmentAndOpinion: async (id, payload) => {
+        const response = await authApi.post(
+            `/api/clinic/doctor-panel/appointments/${id}/secondary-doctor/opinion`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 16. Primary Doctor Completes IPD Treatment (Moves case to 'Discharge-Pending' for Clinic final billing)
+    // summaryData: { diagnosis, investigation, treatmentResult, dischargeNote, conditionDuringAdmission, conditionDuringDischarge }
+    completeIpdTreatment: async (id, summaryData) => {
+        const response = await authApi.patch(
+            `/api/clinic/doctor-panel/ipd/appointments/${id}/complete`,
+            summaryData
+        );
         return response.data;
     },
 
