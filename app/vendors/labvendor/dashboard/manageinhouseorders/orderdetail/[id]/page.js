@@ -124,11 +124,11 @@ export default function InHouseOrderDetailPage() {
   const packagesCount = tests.filter((t) => t.itemType === "LabPackage").length;
 
   return (
-    <main className="min-h-screen bg-slate-50 font-sans">
+    <main className="min-h-screen bg-slate-50 font-sans max-w-8xl mx-auto">
       <Toaster position="top-right" />
 
       {/* --- TOP NAV BAR --- */}
-      <div className="max-w-6xl mx-auto mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.push("/vendors/labvendor/dashboard/manageinhouseorders")}
@@ -190,7 +190,7 @@ export default function InHouseOrderDetailPage() {
       </div>
 
       {/* --- MAIN GRID --- */}
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* ===================================================
             LEFT COLUMN: DOCTOR INFO, TESTS, CLINICAL SUMMARY, PATIENTS
         =================================================== */}
