@@ -1087,8 +1087,8 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                 </span>
                                 <span
                                     className={`text-xs font-bold px-2 py-0.5 rounded-full border ${(billing.paymentStatus || caseData.paymentStatus) === 'Paid'
-                                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                                            : 'text-amber-700 bg-amber-50 border-amber-200'
+                                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                        : 'text-amber-700 bg-amber-50 border-amber-200'
                                         }`}
                                 >
                                     {billing.paymentStatus || caseData.paymentStatus || 'Pending'}
@@ -1437,8 +1437,8 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                     type="submit"
                                     disabled={actionLoading}
                                     className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-white disabled:opacity-50 cursor-pointer ${respondModal.action === 'Accept'
-                                            ? 'bg-emerald-600 hover:bg-emerald-700'
-                                            : 'bg-rose-600 hover:bg-rose-700'
+                                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                                        : 'bg-rose-600 hover:bg-rose-700'
                                         }`}
                                 >
                                     {actionLoading && <RefreshCw size={13} className="animate-spin" />}
