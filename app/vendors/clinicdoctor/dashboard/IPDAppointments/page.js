@@ -199,8 +199,8 @@ export default function ClinicDoctorIpdAppointmentsPage() {
                                 key={tab.id}
                                 onClick={() => handleTabChange(tab.id)}
                                 className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-xs font-bold transition whitespace-nowrap cursor-pointer shadow-xs ${isSelected
-                                        ? 'bg-purple-600 text-white border-purple-600 shadow-purple-100 ring-2 ring-purple-500/20'
-                                        : 'bg-white text-slate-700 border-slate-200/80 hover:bg-slate-50 hover:border-slate-300'
+                                    ? 'bg-purple-600 text-white border-purple-600 shadow-purple-100 ring-2 ring-purple-500/20'
+                                    : 'bg-white text-slate-700 border-slate-200/80 hover:bg-slate-50 hover:border-slate-300'
                                     }`}
                             >
                                 <Icon size={14} className={isSelected ? 'text-white' : tab.color} />
