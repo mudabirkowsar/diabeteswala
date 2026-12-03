@@ -1,5 +1,4 @@
 "use client";
-
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import toast, { Toaster } from 'react-hot-toast';
@@ -26,59 +25,40 @@ import {
     RefreshCw,
     LogOut,
     Check,
-    Search,
-    Plus,
-    Trash2
+    FileCheck
 } from 'lucide-react';
-
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
 import AddVitals from '../components/AddVitals';
 import AddMedicines from '../components/AddMedicines';
 import AddTests from '../components/AddTests';
 import AddDoctor from '../components/AddDoctor';
-
 export default function ClinicDoctorIpdCaseDetailPage() {
     const params = useParams();
     const router = useRouter();
     const id = params?.id;
-
     const [caseData, setCaseData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
 
-    // Core Clinical Modals
     const [isVitalsModalOpen, setIsVitalsModalOpen] = useState(false);
     const [isMedicinesModalOpen, setIsMedicinesModalOpen] = useState(false);
     const [isTestsModalOpen, setIsTestsModalOpen] = useState(false);
     const [isDoctorModalOpen, setIsDoctorModalOpen] = useState(false);
     const [isDischargeModalOpen, setIsDischargeModalOpen] = useState(false);
 
-    // Start Care Modal State
     const [isStartCareModalOpen, setIsStartCareModalOpen] = useState(false);
     const [startCareNotes, setStartCareNotes] = useState('');
 
-    // Transfer / Bedside Response Modal State
     const [respondModal, setRespondModal] = useState({
         isOpen: false,
-        type: 'transfer', // 'transfer' | 'bedside'
-        action: 'Accept', // 'Accept' | 'Reject'
+        type: 'transfer',
+        action: 'Accept',
         text: ''
     });
 
-    // Secondary / Bedside Opinion Modal State (API #15)
-    const [isBedsideOpinionOpen, setIsBedsideOpinionOpen] = useState(false);
-    const [opinionForm, setOpinionForm] = useState({
-        observation: '',
-        patientCondition: 'Stable',
-        priorityRating: 'Routine',
-        vitals: { bp: '', pulse: '', temp: '', spo2: '' },
-        recommendedMedicines: [],
-        markCompleted: true
-    });
-    const [opinionMedSearch, setOpinionMedSearch] = useState('');
-    const [opinionMedResults, setOpinionMedResults] = useState([]);
+    const [isBedsideCompleteModalOpen, setIsBedsideCompleteModalOpen] = useState(false);
+    const [bedsideCompleteNotes, setBedsideCompleteNotes] = useState('');
 
-    // Discharge Form State
     const [dischargeForm, setDischargeForm] = useState({
         diagnosis: '',
         investigation: '',
@@ -88,7 +68,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
         conditionDuringDischarge: ''
     });
 
-    // Fetch IPD Case 360 Details
     const fetchCaseDetails = useCallback(async () => {
         if (!id) return;
         setLoading(true);
@@ -120,29 +99,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
         fetchCaseDetails();
     }, [fetchCaseDetails]);
 
-    // Search Medicines for Bedside Opinion Modal
-    useEffect(() => {
-        if (!isBedsideOpinionOpen || !opinionMedSearch.trim() || opinionMedSearch.length < 2) {
-            setOpinionMedResults([]);
-            return;
-        }
-        const timer = setTimeout(async () => {
-            try {
-                const res = await ClinicDoctorAPI.getIpdMedicinesCatalog({
-                    search: opinionMedSearch.trim(),
-                    limit: 8
-                });
-                if (res && res.success) {
-                    setOpinionMedResults(res.data || []);
-                }
-            } catch (err) {
-                console.error('Error searching medicines for bedside opinion:', err);
-            }
-        }, 300);
-        return () => clearTimeout(timer);
-    }, [opinionMedSearch, isBedsideOpinionOpen]);
-
-    // Step 3: Start IPD Inpatient Care
     const openStartCareModal = () => {
         setStartCareNotes(
             `Patient admitted on Bed ${caseData?.bedNumber || 'Assigned'}, starting inpatient care`
@@ -170,7 +126,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
         }
     };
 
-    // Step 12 & 14: Open Respond Modal for Transfer or Bedside Request
     const openRespondModal = (type, action) => {
         setRespondModal({
             isOpen: true,
@@ -226,86 +181,54 @@ export default function ClinicDoctorIpdCaseDetailPage() {
         }
     };
 
-    // Step 15: Open & Submit Bedside Treatment & Opinion (Secondary Doctor)
-    const openBedsideOpinionModal = () => {
-        const currentVitals = caseData?.clinicalSummary?.vitals || {};
-        setOpinionForm({
-            observation: '',
-            patientCondition: 'Stable',
-            priorityRating: 'Routine',
-            vitals: {
-                bp: currentVitals.bp || '',
-                pulse: currentVitals.pulse || '',
-                temp: currentVitals.temp || '',
-                spo2: currentVitals.spo2 || ''
-            },
-            recommendedMedicines: [],
-            markCompleted: true
-        });
-        setOpinionMedSearch('');
-        setOpinionMedResults([]);
-        setIsBedsideOpinionOpen(true);
-    };
-
-    const handleAddOpinionMedicine = (item = null) => {
-        setOpinionForm((prev) => ({
-            ...prev,
-            recommendedMedicines: [
-                ...prev.recommendedMedicines,
-                {
-                    medicineId: item?._id || null,
-                    name: item?.name || '',
-                    doseInterval: '1-0-1',
-                    frequency: 'Twice a day',
-                    duration: '5 Days',
-                    administrationTiming: 'After meals'
-                }
-            ]
-        }));
-        setOpinionMedSearch('');
-        setOpinionMedResults([]);
-    };
-
-    const handleSubmitBedsideOpinion = async (e) => {
+    const handleConfirmCompleteBedside = async (e) => {
         e.preventDefault();
-        if (!opinionForm.observation.trim()) {
-            toast.error('Please enter your bedside clinical observation');
-            return;
-        }
-
-        const hasEmptyMed = opinionForm.recommendedMedicines.some((m) => !m.name.trim());
-        if (hasEmptyMed) {
-            toast.error('Please fill in the name for all recommended medicines or remove empty rows');
-            return;
-        }
-
         setActionLoading(true);
         try {
             const payload = {
-                observation: opinionForm.observation.trim(),
-                patientCondition: opinionForm.patientCondition,
-                priorityRating: opinionForm.priorityRating,
-                vitals: opinionForm.vitals,
-                recommendedMedicines: opinionForm.recommendedMedicines,
-                markCompleted: opinionForm.markCompleted
+                observation: bedsideCompleteNotes.trim() || 'Bedside specialist consultation and treatment completed',
+                patientCondition: 'Stable',
+                priorityRating: 'Routine',
+                markCompleted: true
             };
             const res = await ClinicDoctorAPI.submitBedsideTreatmentAndOpinion(id, payload);
             if (res && res.success) {
-                toast.success(res.message || 'Bedside consultation & opinion submitted successfully!');
-                setIsBedsideOpinionOpen(false);
+                toast.success(res.message || 'Bedside treatment completed successfully!');
+                setIsBedsideCompleteModalOpen(false);
+
+                setCaseData((prev) => {
+                    if (!prev) return prev;
+                    const updated = { ...prev };
+                    if (updated.doctorPermissions) {
+                        updated.doctorPermissions = {
+                            ...updated.doctorPermissions,
+                            bedsideRequestStatus: 'Completed',
+                            hasSubmittedOpinion: true
+                        };
+                    }
+                    if (Array.isArray(updated.bedsideCareTeam)) {
+                        updated.bedsideCareTeam = updated.bedsideCareTeam.map((member) => ({
+                            ...member,
+                            status: 'Completed',
+                            requestStatus: 'Completed',
+                            observation: bedsideCompleteNotes.trim() || member.observation || 'Bedside consultation completed'
+                        }));
+                    }
+                    return updated;
+                });
+
                 fetchCaseDetails();
             } else {
-                toast.error(res?.message || 'Failed to submit bedside opinion');
+                toast.error(res?.message || 'Failed to complete bedside treatment');
             }
         } catch (err) {
-            console.error('Submit bedside opinion failed:', err);
-            toast.error(err?.response?.data?.message || err.message || 'Could not submit bedside opinion');
+            console.error('Error completing bedside treatment:', err);
+            toast.error(err?.response?.data?.message || err.message || 'Error completing bedside treatment');
         } finally {
             setActionLoading(false);
         }
     };
 
-    // Step 16: Complete IPD Treatment (Moves to Discharge-Pending)
     const handleCompleteDischarge = async (e) => {
         e.preventDefault();
         setActionLoading(true);
@@ -357,7 +280,21 @@ export default function ClinicDoctorIpdCaseDetailPage() {
         );
     }
 
-    // Extracted Structures with Safe Null Fallbacks
+    const permissions = caseData.doctorPermissions || {};
+    const isBedsideDoctor = Boolean(permissions.isBedsideSpecialist);
+    const isPendingBedside = Boolean(
+        isBedsideDoctor && permissions.bedsideRequestStatus === 'Pending'
+    );
+    const isBedsideCompleted = Boolean(
+        isBedsideDoctor &&
+        (permissions.bedsideRequestStatus === 'Completed' || permissions.hasSubmittedOpinion)
+    );
+    const isAcceptedBedside = Boolean(
+        isBedsideDoctor && !isPendingBedside && !isBedsideCompleted
+    );
+    const isPendingHandoverTarget = Boolean(permissions.isPendingHandoverTarget);
+    const isPrimaryDoctor = !isBedsideDoctor;
+
     const patient = caseData.resolvedPatient || caseData.patient || {};
     const patientName = patient.patientName || patient.name || 'Inpatient Admission';
     const demographics = [patient.gender, patient.age ? `${patient.age} Yrs` : null].filter(Boolean).join(', ');
@@ -367,8 +304,26 @@ export default function ClinicDoctorIpdCaseDetailPage() {
     const hasRecordedVitals = Boolean(vitals.bp || vitals.pulse || vitals.temp || vitals.spo2);
     const prescriptions = Array.isArray(caseData.prescriptions) ? caseData.prescriptions : [];
     const primaryRx = caseData.prescriptionId || prescriptions[0] || null;
-    const allPrescriptions =
-        prescriptions.length > 0 ? prescriptions : primaryRx ? [primaryRx] : [];
+
+    const bedsidePrescriptions = (Array.isArray(caseData.bedsideCareTeam) ? caseData.bedsideCareTeam : [])
+        .filter((member) => Array.isArray(member.recommendedMedicines) && member.recommendedMedicines.length > 0)
+        .map((member, idx) => ({
+            _id: member._id || `bedside-rx-entry-${idx}`,
+            doctorId: { name: member.doctorName || member.secondaryDoctorId?.name || 'Bedside Specialist' },
+            createdAt: member.updatedAt || member.createdAt || new Date().toISOString(),
+            medicines: member.recommendedMedicines
+        }));
+
+    const displayedPrescriptions = [...prescriptions];
+    if (primaryRx && !displayedPrescriptions.some((p) => p._id === primaryRx._id)) {
+        displayedPrescriptions.unshift(primaryRx);
+    }
+    bedsidePrescriptions.forEach((bRx) => {
+        if (!displayedPrescriptions.some((p) => p._id === bRx._id)) {
+            displayedPrescriptions.push(bRx);
+        }
+    });
+
     const pharmacyRef = caseData.clinicPharmacyReferral || null;
     const labRef = caseData.clinicLabReferral || null;
     const bedsideTeam = Array.isArray(caseData.bedsideCareTeam) ? caseData.bedsideCareTeam : [];
@@ -376,7 +331,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
     const billing = caseData.billingSummary || {};
     const doctor = caseData.doctorId || {};
     const stayCalc = caseData.stayCalculation || null;
-    const permissions = caseData.doctorPermissions || {};
 
     const statusLower = (caseData.status || '').toLowerCase();
     const isInProgress = statusLower === 'in-progress';
@@ -385,26 +339,11 @@ export default function ClinicDoctorIpdCaseDetailPage() {
     const isCancelled = statusLower.includes('cancel');
     const canStartCare = !isInProgress && !isDischargePending && !isCompleted && !isCancelled;
 
-    // Doctor Role & Handover / Bedside Indicators
-    const isPendingHandoverTarget = Boolean(permissions.isPendingHandoverTarget);
-    const canRespondBedside = Boolean(
-        permissions.isBedsideSpecialist && permissions.bedsideRequestStatus === 'Pending'
-    );
-    const isAcceptedBedsideSpecialist = Boolean(
-        permissions.isBedsideSpecialist &&
-        (permissions.bedsideRequestStatus === 'Accepted' || permissions.bedsideRequestStatus === 'In-Progress')
-    );
-    const isPrimaryDoctor =
-        permissions.isPrimaryDoctor !== undefined
-            ? permissions.isPrimaryDoctor
-            : !permissions.isBedsideSpecialist;
-
     return (
         <div className="min-h-screen text-slate-800 pb-20">
             <Toaster position="top-right" reverseOrder={false} />
 
             <div className="max-w-7xl mx-auto space-y-6">
-                {/* Top Nav Strip */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
                     <button
                         type="button"
@@ -425,8 +364,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     </div>
                 </div>
 
-                {/* Handover / Bedside Response Action Bar */}
-                {(isPendingHandoverTarget || canRespondBedside) && (
+                {(isPendingHandoverTarget || isPendingBedside) && (
                     <div className="p-4 bg-amber-50 border border-amber-200 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs print:hidden">
                         <div className="flex items-center gap-2.5">
                             <Clock3 className="text-amber-600 shrink-0" size={20} />
@@ -454,7 +392,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer shadow-xs disabled:opacity-50"
                             >
                                 <Check size={14} />
-                                <span>Accept</span>
+                                <span>Accept Request</span>
                             </button>
                             <button
                                 type="button"
@@ -471,43 +409,97 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     </div>
                 )}
 
-                {/* Clinical Lifecycle Action Strip */}
                 <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
                     <div className="flex flex-wrap items-center gap-2.5">
-                        {canStartCare && isPrimaryDoctor && (
-                            <button
-                                type="button"
-                                onClick={openStartCareModal}
-                                disabled={actionLoading}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 transition shadow-xs cursor-pointer disabled:opacity-50"
-                            >
-                                <Play size={14} />
-                                <span>Start Inpatient Care</span>
-                            </button>
-                        )}
-
-                        {isInProgress && (
+                        {isBedsideDoctor ? (
                             <>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsVitalsModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
-                                >
-                                    <Activity size={14} />
-                                    <span>{hasRecordedVitals ? 'Edit Vitals' : 'Record Vitals'}</span>
-                                </button>
+                                {isPendingBedside && (
+                                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                        <Clock3 size={14} /> Bedside Request Pending Your Acceptance (See banner above)
+                                    </span>
+                                )}
 
-                                <button
-                                    type="button"
-                                    onClick={() => setIsMedicinesModalOpen(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer"
-                                >
-                                    <Pill size={14} />
-                                    <span>{primaryRx ? 'Edit / Add Ward Rx' : 'Prescribe Rx'}</span>
-                                </button>
-
-                                {isPrimaryDoctor && (
+                                {isAcceptedBedside && (
                                     <>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsVitalsModalOpen(true)}
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+                                        >
+                                            <Activity size={14} />
+                                            <span>{hasRecordedVitals ? 'Edit Vitals' : 'Record Vitals'}</span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsMedicinesModalOpen(true)}
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer"
+                                        >
+                                            <Pill size={14} />
+                                            <span>Add Bedside Rx</span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsTestsModalOpen(true)}
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition cursor-pointer"
+                                        >
+                                            <FlaskConical size={14} />
+                                            <span>Order Ward Labs</span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsBedsideCompleteModalOpen(true)}
+                                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition cursor-pointer"
+                                        >
+                                            <CheckCircle2 size={14} />
+                                            <span>Complete Bedside Treatment</span>
+                                        </button>
+                                    </>
+                                )}
+
+                                {isBedsideCompleted && (
+                                    <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                                        <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                                        <span>Bedside Consultation &amp; Treatment Completed — Findings and orders recorded on case dossier.</span>
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <>
+                                {canStartCare && (
+                                    <button
+                                        type="button"
+                                        onClick={openStartCareModal}
+                                        disabled={actionLoading}
+                                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 transition shadow-xs cursor-pointer disabled:opacity-50"
+                                    >
+                                        <Play size={14} />
+                                        <span>Start Inpatient Care</span>
+                                    </button>
+                                )}
+
+                                {isInProgress && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsVitalsModalOpen(true)}
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+                                        >
+                                            <Activity size={14} />
+                                            <span>{hasRecordedVitals ? 'Edit Vitals' : 'Record Vitals'}</span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsMedicinesModalOpen(true)}
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer"
+                                        >
+                                            <Pill size={14} />
+                                            <span>{primaryRx ? 'Edit / Add Ward Rx' : 'Prescribe Rx'}</span>
+                                        </button>
+
                                         <button
                                             type="button"
                                             onClick={() => setIsTestsModalOpen(true)}
@@ -537,40 +529,28 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                     </>
                                 )}
 
-                                {isAcceptedBedsideSpecialist && (
-                                    <button
-                                        type="button"
-                                        onClick={openBedsideOpinionModal}
-                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition cursor-pointer"
-                                    >
-                                        <Stethoscope size={14} />
-                                        <span>Submit Bedside Opinion &amp; Rx</span>
-                                    </button>
+                                {isDischargePending && (
+                                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                        <Clock3 size={14} /> Discharge Pending • Sent to Clinic Billing
+                                    </span>
+                                )}
+
+                                {isCompleted && (
+                                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        <CheckCircle2 size={14} /> Inpatient Discharged &amp; Settled
+                                    </span>
+                                )}
+
+                                {isCancelled && (
+                                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                        <XCircle size={14} /> Admission Cancelled
+                                    </span>
                                 )}
                             </>
-                        )}
-
-                        {isDischargePending && (
-                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                <Clock3 size={14} /> Discharge Pending • Sent to Clinic Billing
-                            </span>
-                        )}
-
-                        {isCompleted && (
-                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <CheckCircle2 size={14} /> Inpatient Discharged &amp; Settled
-                            </span>
-                        )}
-
-                        {isCancelled && (
-                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                <XCircle size={14} /> Admission Cancelled
-                            </span>
                         )}
                     </div>
                 </div>
 
-                {/* 1. Master Inpatient Header */}
                 <div className="bg-white p-6 rounded-3xl border border-purple-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
                     <div className="absolute top-0 left-0 w-1.5 h-full bg-purple-600" />
 
@@ -591,6 +571,11 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 border border-purple-300 px-2.5 py-0.5 rounded-lg shadow-2xs">
                                     <BedDouble size={11} className="text-purple-600" /> Inpatient Admission
                                 </span>
+                                {isBedsideDoctor && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-300 px-2 py-0.5 rounded-lg">
+                                        <Stethoscope size={11} /> Bedside Specialist
+                                    </span>
+                                )}
                                 <span className="text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg border border-slate-200">
                                     {caseData.status}
                                 </span>
@@ -618,7 +603,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                         </div>
                     </div>
 
-                    {/* Ward & Bed Stay Box */}
                     <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-200/80 flex items-center gap-4 self-stretch sm:self-auto justify-between sm:justify-start">
                         <div>
                             <span className="block text-[10px] font-bold uppercase tracking-wider text-purple-600">
@@ -646,7 +630,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     </div>
                 </div>
 
-                {/* 2. Inpatient Stay Metrics & Duration */}
                 <div className="p-5 rounded-3xl bg-white border border-slate-100 shadow-sm space-y-3">
                     <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-2 text-xs font-black text-slate-900">
@@ -696,9 +679,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     </div>
                 </div>
 
-                {/* 3. Grid: Chronic / Diabetic Profile & Inpatient Vitals */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    {/* Diabetic / Chronic Profile */}
                     <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -768,7 +749,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                         )}
                     </div>
 
-                    {/* Inpatient Vitals & Observations */}
                     <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -780,7 +760,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                             </span>
                         </div>
 
-                        {/* Vitals Grid */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                             <div className="p-3 rounded-2xl bg-rose-50/60 border border-rose-200 text-center">
                                 <span className="block text-[10px] font-black uppercase text-rose-500">Blood Pressure</span>
@@ -800,7 +779,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                             </div>
                         </div>
 
-                        {/* Admission Complaint & Suggestions */}
                         <div className="space-y-2 pt-1 text-xs">
                             <div>
                                 <span className="text-[11px] font-bold text-slate-400 block uppercase">Admission Reason / Diagnosis</span>
@@ -826,17 +804,16 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     </div>
                 </div>
 
-                {/* 4. Prescriptions & Inpatient Posology */}
-                {allPrescriptions.length > 0 && (
+                {displayedPrescriptions.length > 0 && (
                     <div className="space-y-4">
-                        {allPrescriptions.map((rx, rxIndex) => (
+                        {displayedPrescriptions.map((rx, rxIndex) => (
                             <div key={rx._id || rxIndex} className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
                                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                                     <div className="flex items-center gap-2">
                                         <Pill size={18} className="text-purple-600" />
                                         <div>
                                             <h2 className="text-sm font-black text-slate-900">
-                                                Ward Posology &amp; Inpatient Rx {allPrescriptions.length > 1 ? `#${rxIndex + 1}` : ''}
+                                                Ward Posology &amp; Inpatient Rx {displayedPrescriptions.length > 1 ? `#${rxIndex + 1}` : ''}
                                             </h2>
                                             <span className="text-[11px] text-slate-400 font-medium">
                                                 Ordered by {rx.doctorId?.name || doctor.name || 'Clinician'}
@@ -891,9 +868,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     </div>
                 )}
 
-                {/* 5. Referrals Hub & Bedside Specialist Team */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                    {/* Pharmacy Referral */}
                     <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-3">
                         <div className="flex items-center justify-between">
                             <span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-900">
@@ -922,7 +897,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                         )}
                     </div>
 
-                    {/* Diagnostic Lab */}
                     <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-3">
                         <div className="flex items-center justify-between">
                             <span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-900">
@@ -956,7 +930,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                         )}
                     </div>
 
-                    {/* Bedside Specialist Care Team */}
                     <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-3">
                         <div className="flex items-center justify-between">
                             <span className="inline-flex items-center gap-1.5 text-xs font-black text-slate-900">
@@ -995,7 +968,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     </div>
                 </div>
 
-                {/* 6. Handover & Shift Assignment History */}
                 <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm space-y-4">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                         <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -1039,7 +1011,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                     )}
                 </div>
 
-                {/* 7. Billing Summary Strip */}
                 <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                         <div className="p-3 bg-purple-50 text-purple-600 rounded-2xl border border-purple-100">
@@ -1055,8 +1026,8 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                 </span>
                                 <span
                                     className={`text-xs font-bold px-2 py-0.5 rounded-full border ${(billing.paymentStatus || caseData.paymentStatus) === 'Paid'
-                                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                                            : 'text-amber-700 bg-amber-50 border-amber-200'
+                                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                        : 'text-amber-700 bg-amber-50 border-amber-200'
                                         }`}
                                 >
                                     {billing.paymentStatus || caseData.paymentStatus || 'Pending'}
@@ -1080,7 +1051,62 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                 </div>
             </div>
 
-            {/* Start Inpatient Care Modal */}
+            {isBedsideCompleteModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+                    <div className="bg-white w-full max-w-md rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
+                        <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/50">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 rounded-xl bg-teal-50 text-teal-600 border border-teal-100">
+                                    <CheckCircle2 size={18} />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-black text-slate-900">Complete Bedside Treatment</h3>
+                                    <p className="text-[11px] text-slate-400">Finalize your bedside consultation</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsBedsideCompleteModalOpen(false)}
+                                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <form onSubmit={handleConfirmCompleteBedside} className="p-5 space-y-4 text-xs">
+                            <div>
+                                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                                    Bedside Clinical Observation / Summary (Optional)
+                                </label>
+                                <textarea
+                                    rows={3}
+                                    placeholder="Bedside examination and management completed..."
+                                    value={bedsideCompleteNotes}
+                                    onChange={(e) => setBedsideCompleteNotes(e.target.value)}
+                                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl font-medium resize-none"
+                                />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsBedsideCompleteModalOpen(false)}
+                                    className="px-4 py-2 rounded-xl font-bold text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={actionLoading}
+                                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 cursor-pointer"
+                                >
+                                    {actionLoading && <RefreshCw size={13} className="animate-spin" />}
+                                    <span>Confirm &amp; Complete</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
             {isStartCareModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
                     <div className="bg-white w-full max-w-md rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
@@ -1136,287 +1162,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                 </div>
             )}
 
-            {/* Transfer / Bedside Response Modal */}
-            {respondModal.isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-                    <div className="bg-white w-full max-w-md rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
-                        <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/50">
-                            <h3 className="text-sm font-black text-slate-900">
-                                {respondModal.action} {respondModal.type === 'transfer' ? 'IPD Case Transfer' : 'Bedside Request'}
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={() => setRespondModal({ ...respondModal, isOpen: false })}
-                                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
-                        <form onSubmit={handleSubmitResponse} className="p-5 space-y-4 text-xs">
-                            {(respondModal.action === 'Reject' || respondModal.type === 'transfer') && (
-                                <div>
-                                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                                        {respondModal.action === 'Reject' ? 'Rejection Reason *' : 'Handover Notes (Optional)'}
-                                    </label>
-                                    <textarea
-                                        rows={3}
-                                        required={respondModal.action === 'Reject'}
-                                        placeholder={
-                                            respondModal.action === 'Reject'
-                                                ? 'Enter reason for declining...'
-                                                : 'Enter handover acceptance notes...'
-                                        }
-                                        value={respondModal.text}
-                                        onChange={(e) => setRespondModal({ ...respondModal, text: e.target.value })}
-                                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl font-medium resize-none"
-                                    />
-                                </div>
-                            )}
-                            {respondModal.action === 'Accept' && respondModal.type === 'bedside' && (
-                                <p className="text-slate-600 font-medium">
-                                    Confirm acceptance of this bedside cross-consultation request?
-                                </p>
-                            )}
-                            <div className="flex justify-end gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setRespondModal({ ...respondModal, isOpen: false })}
-                                    className="px-4 py-2 rounded-xl font-bold text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={actionLoading}
-                                    className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-white disabled:opacity-50 cursor-pointer ${respondModal.action === 'Accept'
-                                            ? 'bg-emerald-600 hover:bg-emerald-700'
-                                            : 'bg-rose-600 hover:bg-rose-700'
-                                        }`}
-                                >
-                                    {actionLoading && <RefreshCw size={13} className="animate-spin" />}
-                                    <span>Confirm {respondModal.action}</span>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Secondary Doctor Bedside Opinion & Treatment Modal (API #15) */}
-            {isBedsideOpinionOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-                    <div className="bg-white w-full max-w-2xl max-h-[90vh] rounded-3xl border border-slate-100 shadow-2xl flex flex-col overflow-hidden">
-                        <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/50">
-                            <div className="flex items-center gap-2.5">
-                                <div className="p-2 rounded-xl bg-teal-50 text-teal-600 border border-teal-100">
-                                    <Stethoscope size={18} />
-                                </div>
-                                <div>
-                                    <h3 className="text-sm font-black text-slate-900">Bedside Treatment &amp; Clinical Opinion</h3>
-                                    <p className="text-[11px] text-slate-400">Record specialist findings, vitals &amp; recommended medicines</p>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setIsBedsideOpinionOpen(false)}
-                                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSubmitBedsideOpinion} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-                            <div>
-                                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                                    Bedside Clinical Observation <span className="text-rose-500">*</span>
-                                </label>
-                                <textarea
-                                    rows={3}
-                                    required
-                                    placeholder="Detailed bedside examination findings and specialist recommendation..."
-                                    value={opinionForm.observation}
-                                    onChange={(e) => setOpinionForm({ ...opinionForm, observation: e.target.value })}
-                                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl font-medium resize-none"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                                        Patient Condition
-                                    </label>
-                                    <select
-                                        value={opinionForm.patientCondition}
-                                        onChange={(e) => setOpinionForm({ ...opinionForm, patientCondition: e.target.value })}
-                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
-                                    >
-                                        <option value="Stable">Stable</option>
-                                        <option value="Guarded">Guarded</option>
-                                        <option value="Critical">Critical</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                                        Priority Rating
-                                    </label>
-                                    <select
-                                        value={opinionForm.priorityRating}
-                                        onChange={(e) => setOpinionForm({ ...opinionForm, priorityRating: e.target.value })}
-                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
-                                    >
-                                        <option value="Routine">Routine</option>
-                                        <option value="Urgent">Urgent</option>
-                                        <option value="Emergency">Emergency</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                {['bp', 'pulse', 'temp', 'spo2'].map((key) => (
-                                    <div key={key}>
-                                        <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">
-                                            {key.toUpperCase()}
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={opinionForm.vitals[key]}
-                                            onChange={(e) =>
-                                                setOpinionForm({
-                                                    ...opinionForm,
-                                                    vitals: { ...opinionForm.vitals, [key]: e.target.value }
-                                                })
-                                            }
-                                            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold"
-                                        />
-                                    </div>
-                                ))}
-                            </div>
-
-                            {/* Recommended Medicines */}
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-                                        Recommended Medicines ({opinionForm.recommendedMedicines.length})
-                                    </label>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleAddOpinionMedicine(null)}
-                                        className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-600 hover:text-teal-800 cursor-pointer"
-                                    >
-                                        <Plus size={12} /> Add Custom
-                                    </button>
-                                </div>
-
-                                <div className="relative">
-                                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                                    <input
-                                        type="text"
-                                        placeholder="Search medicine catalog to recommend..."
-                                        value={opinionMedSearch}
-                                        onChange={(e) => setOpinionMedSearch(e.target.value)}
-                                        className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                                    />
-                                </div>
-
-                                {opinionMedResults.length > 0 && (
-                                    <div className="bg-white border border-slate-200 rounded-xl shadow-md max-h-36 overflow-y-auto p-1 space-y-1">
-                                        {opinionMedResults.map((item) => (
-                                            <div
-                                                key={item._id}
-                                                onClick={() => handleAddOpinionMedicine(item)}
-                                                className="p-2 rounded-lg hover:bg-teal-50 cursor-pointer flex justify-between"
-                                            >
-                                                <span className="font-bold text-slate-800">{item.name}</span>
-                                                <span className="text-slate-400">{item.strength}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-
-                                {opinionForm.recommendedMedicines.map((med, idx) => (
-                                    <div key={idx} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-12 gap-2 items-center">
-                                        <input
-                                            type="text"
-                                            placeholder="Medicine name"
-                                            value={med.name}
-                                            onChange={(e) => {
-                                                const updated = [...opinionForm.recommendedMedicines];
-                                                updated[idx].name = e.target.value;
-                                                setOpinionForm({ ...opinionForm, recommendedMedicines: updated });
-                                            }}
-                                            className="col-span-5 px-2 py-1 bg-white border border-slate-200 rounded-lg font-bold"
-                                        />
-                                        <input
-                                            type="text"
-                                            placeholder="1-0-1"
-                                            value={med.doseInterval}
-                                            onChange={(e) => {
-                                                const updated = [...opinionForm.recommendedMedicines];
-                                                updated[idx].doseInterval = e.target.value;
-                                                setOpinionForm({ ...opinionForm, recommendedMedicines: updated });
-                                            }}
-                                            className="col-span-3 px-2 py-1 bg-white border border-slate-200 rounded-lg font-mono"
-                                        />
-                                        <input
-                                            type="text"
-                                            placeholder="5 Days"
-                                            value={med.duration}
-                                            onChange={(e) => {
-                                                const updated = [...opinionForm.recommendedMedicines];
-                                                updated[idx].duration = e.target.value;
-                                                setOpinionForm({ ...opinionForm, recommendedMedicines: updated });
-                                            }}
-                                            className="col-span-3 px-2 py-1 bg-white border border-slate-200 rounded-lg"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setOpinionForm({
-                                                    ...opinionForm,
-                                                    recommendedMedicines: opinionForm.recommendedMedicines.filter((_, i) => i !== idx)
-                                                })
-                                            }
-                                            className="col-span-1 text-slate-400 hover:text-rose-600 cursor-pointer flex justify-center"
-                                        >
-                                            <Trash2 size={14} />
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-
-                            <label className="flex items-center justify-between p-3 bg-teal-50/70 border border-teal-200 rounded-2xl cursor-pointer">
-                                <span className="font-bold text-teal-950">Mark bedside consultation as completed</span>
-                                <input
-                                    type="checkbox"
-                                    checked={opinionForm.markCompleted}
-                                    onChange={(e) => setOpinionForm({ ...opinionForm, markCompleted: e.target.checked })}
-                                    className="w-4 h-4 accent-teal-600"
-                                />
-                            </label>
-
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsBedsideOpinionOpen(false)}
-                                    className="px-4 py-2 rounded-xl font-bold text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={actionLoading}
-                                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 cursor-pointer"
-                                >
-                                    {actionLoading && <RefreshCw size={13} className="animate-spin" />}
-                                    <span>Submit Bedside Opinion</span>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Discharge Summary Modal */}
             {isDischargeModalOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
                     <div className="bg-white w-full max-w-xl rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
@@ -1542,37 +1287,107 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                 </div>
             )}
 
-            {/* Modals from ../components/ */}
-            <AddVitals
-                isOpen={isVitalsModalOpen}
-                onClose={() => setIsVitalsModalOpen(false)}
-                appointmentId={id}
-                initialVitals={vitals}
-                onSuccess={fetchCaseDetails}
-            />
+            {(!isBedsideDoctor || isAcceptedBedside) && (
+                <>
+                    <AddVitals
+                        isOpen={isVitalsModalOpen}
+                        onClose={() => setIsVitalsModalOpen(false)}
+                        appointmentId={id}
+                        initialVitals={vitals}
+                        onSuccess={fetchCaseDetails}
+                    />
 
-            <AddMedicines
-                isOpen={isMedicinesModalOpen}
-                onClose={() => setIsMedicinesModalOpen(false)}
-                appointmentId={id}
-                initialPrescription={permissions?.isBedsideSpecialist ? null : primaryRx}
-                isBedsideDoctor={Boolean(permissions?.isBedsideSpecialist)}
-                onSuccess={fetchCaseDetails}
-            />
+                    <AddMedicines
+                        isOpen={isMedicinesModalOpen}
+                        onClose={() => setIsMedicinesModalOpen(false)}
+                        appointmentId={id}
+                        initialPrescription={isBedsideDoctor ? null : primaryRx}
+                        isBedsideDoctor={isBedsideDoctor}
+                        onSuccess={fetchCaseDetails}
+                    />
 
-            <AddTests
-                isOpen={isTestsModalOpen}
-                onClose={() => setIsTestsModalOpen(false)}
-                appointmentId={id}
-                onSuccess={fetchCaseDetails}
-            />
+                    <AddTests
+                        isOpen={isTestsModalOpen}
+                        onClose={() => setIsTestsModalOpen(false)}
+                        appointmentId={id}
+                        onSuccess={fetchCaseDetails}
+                    />
+                </>
+            )}
 
-            <AddDoctor
-                isOpen={isDoctorModalOpen}
-                onClose={() => setIsDoctorModalOpen(false)}
-                appointmentId={id}
-                onSuccess={fetchCaseDetails}
-            />
+            {isPrimaryDoctor && (
+                <AddDoctor
+                    isOpen={isDoctorModalOpen}
+                    onClose={() => setIsDoctorModalOpen(false)}
+                    appointmentId={id}
+                    onSuccess={fetchCaseDetails}
+                />
+            )}
+
+            {respondModal.isOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+                    <div className="bg-white w-full max-w-md rounded-3xl border border-slate-100 shadow-2xl overflow-hidden">
+                        <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/50">
+                            <h3 className="text-sm font-black text-slate-900">
+                                {respondModal.action} {respondModal.type === 'transfer' ? 'IPD Case Transfer' : 'Bedside Request'}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setRespondModal({ ...respondModal, isOpen: false })}
+                                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <form onSubmit={handleSubmitResponse} className="p-5 space-y-4 text-xs">
+                            {(respondModal.action === 'Reject' || respondModal.type === 'transfer') && (
+                                <div>
+                                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                                        {respondModal.action === 'Reject' ? 'Rejection Reason *' : 'Handover Notes (Optional)'}
+                                    </label>
+                                    <textarea
+                                        rows={3}
+                                        required={respondModal.action === 'Reject'}
+                                        placeholder={
+                                            respondModal.action === 'Reject'
+                                                ? 'Enter reason for declining...'
+                                                : 'Enter handover acceptance notes...'
+                                        }
+                                        value={respondModal.text}
+                                        onChange={(e) => setRespondModal({ ...respondModal, text: e.target.value })}
+                                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl font-medium resize-none"
+                                    />
+                                </div>
+                            )}
+                            {respondModal.action === 'Accept' && respondModal.type === 'bedside' && (
+                                <p className="text-slate-600 font-medium">
+                                    Confirm acceptance of this bedside cross-consultation request?
+                                </p>
+                            )}
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setRespondModal({ ...respondModal, isOpen: false })}
+                                    className="px-4 py-2 rounded-xl font-bold text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={actionLoading}
+                                    className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-white disabled:opacity-50 cursor-pointer ${respondModal.action === 'Accept'
+                                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                                        : 'bg-rose-600 hover:bg-rose-700'
+                                        }`}
+                                >
+                                    {actionLoading && <RefreshCw size={13} className="animate-spin" />}
+                                    <span>Confirm {respondModal.action}</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

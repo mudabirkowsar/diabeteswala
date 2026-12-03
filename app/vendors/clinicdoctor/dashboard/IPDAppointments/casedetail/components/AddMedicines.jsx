@@ -512,11 +512,10 @@ export default function AddMedicines({
                                                         key={slot}
                                                         type="button"
                                                         onClick={() => handleToggleSchedule(idx, slot)}
-                                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition cursor-pointer border ${
-                                                            isChecked
+                                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition cursor-pointer border ${isChecked
                                                                 ? 'bg-indigo-600 text-white border-indigo-600'
                                                                 : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         {slot}
                                                     </button>

@@ -202,11 +202,10 @@ export default function AddDoctor({
                     <button
                         type="button"
                         onClick={() => setActiveMode('transfer')}
-                        className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-bold transition cursor-pointer ${
-                            activeMode === 'transfer'
+                        className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-bold transition cursor-pointer ${activeMode === 'transfer'
                                 ? 'bg-indigo-600 text-white shadow-xs'
                                 : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-                        }`}
+                            }`}
                     >
                         <ArrowRightLeft size={15} />
                         <span>1. Full IPD Case Transfer (Shift Handover)</span>
@@ -215,11 +214,10 @@ export default function AddDoctor({
                     <button
                         type="button"
                         onClick={() => setActiveMode('bedside')}
-                        className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-bold transition cursor-pointer ${
-                            activeMode === 'bedside'
+                        className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl text-xs font-bold transition cursor-pointer ${activeMode === 'bedside'
                                 ? 'bg-teal-600 text-white shadow-xs'
                                 : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-                        }`}
+                            }`}
                     >
                         <Stethoscope size={15} />
                         <span>2. Call Secondary Doctor Bedside (Opinion)</span>
@@ -305,15 +303,14 @@ export default function AddDoctor({
                                         <div
                                             key={doc._id}
                                             onClick={() => handleSelectDoctor(doc)}
-                                            className={`p-3.5 rounded-2xl border transition-all flex items-start justify-between cursor-pointer ${
-                                                isAlreadyAdded
+                                            className={`p-3.5 rounded-2xl border transition-all flex items-start justify-between cursor-pointer ${isAlreadyAdded
                                                     ? 'bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed'
                                                     : isSelected
-                                                    ? activeMode === 'transfer'
-                                                        ? 'bg-indigo-50/80 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
-                                                        : 'bg-teal-50/80 border-teal-500 ring-2 ring-teal-500/20 shadow-xs'
-                                                    : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
-                                            }`}
+                                                        ? activeMode === 'transfer'
+                                                            ? 'bg-indigo-50/80 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
+                                                            : 'bg-teal-50/80 border-teal-500 ring-2 ring-teal-500/20 shadow-xs'
+                                                        : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
+                                                }`}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-teal-500 to-indigo-600 flex items-center justify-center text-white text-sm font-black shrink-0 overflow-hidden">
@@ -367,9 +364,8 @@ export default function AddDoctor({
                     {/* Selected Doctor Confirmation */}
                     {selectedDoctor && (
                         <div
-                            className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${
-                                activeMode === 'transfer' ? 'bg-indigo-50 border-indigo-200' : 'bg-teal-50 border-teal-200'
-                            }`}
+                            className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${activeMode === 'transfer' ? 'bg-indigo-50 border-indigo-200' : 'bg-teal-50 border-teal-200'
+                                }`}
                         >
                             <span className="font-bold text-slate-900">
                                 Target Doctor: <strong>{selectedDoctor.name}</strong> ({selectedDoctor.speciality})
@@ -395,11 +391,10 @@ export default function AddDoctor({
                                     key={p.id}
                                     type="button"
                                     onClick={() => setPriority(p.id)}
-                                    className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                                        priority === p.id
+                                    className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer border ${priority === p.id
                                             ? `${p.color} border-transparent shadow-xs`
                                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                                    }`}
+                                        }`}
                                 >
                                     {p.label}
                                 </button>
@@ -448,11 +443,10 @@ export default function AddDoctor({
                                             key={cond}
                                             type="button"
                                             onClick={() => setPatientCondition(cond)}
-                                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                                                patientCondition === cond
+                                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${patientCondition === cond
                                                     ? 'bg-slate-900 text-white border-transparent'
                                                     : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                                            }`}
+                                                }`}
                                         >
                                             {cond}
                                         </button>
@@ -475,19 +469,18 @@ export default function AddDoctor({
                         <button
                             type="submit"
                             disabled={submitting || !selectedDoctorId}
-                            className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl text-xs font-bold text-white transition shadow-xs cursor-pointer disabled:opacity-50 ${
-                                activeMode === 'transfer'
+                            className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl text-xs font-bold text-white transition shadow-xs cursor-pointer disabled:opacity-50 ${activeMode === 'transfer'
                                     ? 'bg-indigo-600 hover:bg-indigo-700'
                                     : 'bg-teal-600 hover:bg-teal-700'
-                            }`}
+                                }`}
                         >
                             {submitting && <RefreshCw size={13} className="animate-spin" />}
                             <span>
                                 {submitting
                                     ? 'Processing...'
                                     : activeMode === 'transfer'
-                                    ? 'Initiate Case Transfer'
-                                    : 'Summon Bedside Doctor'}
+                                        ? 'Initiate Case Transfer'
+                                        : 'Summon Bedside Doctor'}
                             </span>
                         </button>
                     </div>

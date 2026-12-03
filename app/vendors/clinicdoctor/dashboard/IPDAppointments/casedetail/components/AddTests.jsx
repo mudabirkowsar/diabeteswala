@@ -188,13 +188,12 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
                                     key={p}
                                     type="button"
                                     onClick={() => setPriority(p)}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                                        priority === p
+                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${priority === p
                                             ? p === 'Urgent'
                                                 ? 'bg-rose-600 text-white shadow-xs'
                                                 : 'bg-indigo-600 text-white shadow-xs'
                                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                    }`}
+                                        }`}
                                 >
                                     {p}
                                 </button>
