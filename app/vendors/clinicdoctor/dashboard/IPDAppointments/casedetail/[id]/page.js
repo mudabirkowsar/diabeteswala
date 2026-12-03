@@ -816,7 +816,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                                 Ward Posology &amp; Inpatient Rx {displayedPrescriptions.length > 1 ? `#${rxIndex + 1}` : ''}
                                             </h2>
                                             <span className="text-[11px] text-slate-400 font-medium">
-                                                Ordered by {rx.doctorId?.name || doctor.name || 'Clinician'}
+                                                Prescribed by {rx.doctorId?.name || doctor.name || 'Clinician'}
                                                 {rx.createdAt ? ` • ${new Date(rx.createdAt).toLocaleString()}` : ''}
                                             </span>
                                         </div>
@@ -1009,45 +1009,6 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                             ))}
                         </div>
                     )}
-                </div>
-
-                <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="p-3 bg-purple-50 text-purple-600 rounded-2xl border border-purple-100">
-                            <CreditCard size={20} />
-                        </div>
-                        <div>
-                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                                Inpatient Billing Settlement
-                            </span>
-                            <div className="flex items-baseline gap-2 mt-0.5">
-                                <span className="text-xl font-black font-mono text-slate-900">
-                                    ₹{billing.totalAmount ?? caseData.totalAmount ?? 0}
-                                </span>
-                                <span
-                                    className={`text-xs font-bold px-2 py-0.5 rounded-full border ${(billing.paymentStatus || caseData.paymentStatus) === 'Paid'
-                                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                                        : 'text-amber-700 bg-amber-50 border-amber-200'
-                                        }`}
-                                >
-                                    {billing.paymentStatus || caseData.paymentStatus || 'Pending'}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-xs font-mono text-slate-500">
-                        {(billing.bedOrVisitCharges ?? 0) > 0 && (
-                            <div>
-                                Ward Tariff: <strong className="text-slate-800">₹{billing.bedOrVisitCharges}</strong>
-                            </div>
-                        )}
-                        {(billing.baseDoctorFee ?? 0) > 0 && (
-                            <div>
-                                Rounds Fee: <strong className="text-slate-800">₹{billing.baseDoctorFee}</strong>
-                            </div>
-                        )}
-                    </div>
                 </div>
             </div>
 

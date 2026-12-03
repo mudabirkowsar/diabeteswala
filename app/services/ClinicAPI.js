@@ -620,7 +620,7 @@ const ClinicAPI = {
     },
 
 
-// Step 2A: Get doctor-referred cases queue for Clinic Reception
+    // Step 2A: Get doctor-referred cases queue for Clinic Reception
     // params: { status: 'Pending-Clinic-Booking' | 'Booked-And-Paid' | 'Completed' | 'Cancelled', search: '...', page: 1, limit: 20 }
     getClinicReferredCasesList: async (params = {}) => {
         const response = await authApi.get('/api/clinic/booking/referred-cases', {
@@ -689,6 +689,29 @@ const ClinicAPI = {
         );
         return response.data;
     },
+
+
+
+
+
+
+    // Step 1: Get all IPD cases ready for final payment settlement & discharge (Discharge-Pending queue)
+    getPendingIpdSettlements: async () => {
+        const response = await authApi.get('/api/clinic/booking/ipd/pending-settlements');
+        return response.data;
+    },
+
+    // Step 2: Collect final payment (or record refund), mark IPD appointment 'Completed' & release bed back to 'Available'
+    // id: IPD Appointment MongoDB _id or custom bookingId (e.g., 'CLN-ADM-398989')
+    // settlementData: { paymentMethod?: 'Cash' | 'UPI' | 'Card', collectedAmount?: 0, transactionReference?: 'SETTLE-IPD-9901', notes?: '...' }
+    settleAndDischargeIpdCase: async (id, settlementData = {}) => {
+        const response = await authApi.patch(
+            `/api/clinic/booking/ipd/settle-and-discharge/${id}`,
+            settlementData
+        );
+        return response.data;
+    },
+
 
 
 

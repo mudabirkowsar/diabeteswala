@@ -32,7 +32,10 @@ import {
   X,
   History,
   AlertTriangle,
-  ArrowRightLeft
+  ArrowRightLeft,
+  LogOut,
+  Wallet,
+  CheckCheck
 } from 'lucide-react';
 
 import ClinicAPI from '../../../../../../services/ClinicAPI';
@@ -77,7 +80,18 @@ export default function AppointmentDetailPage() {
   const [actionSuccessMsg, setActionSuccessMsg] = useState(null);
   const [actionErrorMsg, setActionErrorMsg] = useState(null);
 
-  // --- 1. Fetch Main Dossier Data ---
+  // --- IPD Final Settlement & Discharge State (Step 1 & 2) ---
+  const [pendingSettlementInfo, setPendingSettlementInfo] = useState(null);
+  const [isSettlementModalOpen, setIsSettlementModalOpen] = useState(false);
+  const [settlementPaymentMethod, setSettlementPaymentMethod] = useState("Cash");
+  const [settlementCollectedAmount, setSettlementCollectedAmount] = useState(0);
+  const [settlementTxnRef, setSettlementTxnRef] = useState("");
+  const [settlementNotes, setSettlementNotes] = useState("");
+  const [settlementSubmitting, setSettlementSubmitting] = useState(false);
+  const [settlementResultData, setSettlementResultData] = useState(null);
+  const [settlementError, setSettlementError] = useState(null);
+
+  // --- 1. Fetch Main Dossier Data & Pending Settlements ---
   const fetchDossier = useCallback(async () => {
     if (!appointmentParamId) return;
     setLoading(true);
@@ -85,7 +99,33 @@ export default function AppointmentDetailPage() {
     try {
       const response = await ClinicAPI.getClinicBookingDetails(appointmentParamId);
       if (response && response.success) {
-        setDossier(response.data);
+        const fetchedDossier = response.data;
+        setDossier(fetchedDossier);
+
+        // Step 1: Check if this case is in the Discharge-Pending settlements queue
+        try {
+          const settlementsRes = await ClinicAPI.getPendingIpdSettlements();
+          if (settlementsRes?.success && Array.isArray(settlementsRes.data)) {
+            const currentMatch = settlementsRes.data.find(
+              (item) =>
+                item._id === fetchedDossier._id ||
+                item.bookingId === fetchedDossier.bookingId ||
+                item._id === appointmentParamId ||
+                item.bookingId === appointmentParamId
+            );
+
+            if (currentMatch) {
+              setPendingSettlementInfo(currentMatch);
+            } else if (fetchedDossier.billingBreakdown) {
+              // If already packaged inside dossier
+              setPendingSettlementInfo(fetchedDossier);
+            } else {
+              setPendingSettlementInfo(null);
+            }
+          }
+        } catch (settleErr) {
+          console.warn("Could not check pending IPD settlements queue:", settleErr);
+        }
       } else {
         setError(response?.message || "Failed to load clinical dossier details.");
         setDossier(null);
@@ -147,7 +187,6 @@ export default function AppointmentDetailPage() {
     setDoctorSearch('');
     setSelectedSpeciality('ALL');
 
-    // Default dates/time from dossier
     if (dossier) {
       if (dossier.appointmentDate) {
         const rawDate = dossier.appointmentDate.split('T')[0];
@@ -200,7 +239,6 @@ export default function AppointmentDetailPage() {
       const targetApptId = dossier?._id || appointmentParamId;
 
       if (isReassignMode) {
-        // CALL REASSIGN API
         const payload = {
           appointmentId: targetApptId,
           newDoctorId: chosenDoctor._id,
@@ -212,19 +250,13 @@ export default function AppointmentDetailPage() {
         const res = await ClinicAPI.reassignAppointmentToDoctor(payload);
         if (res && res.success) {
           setActionSuccessMsg(res.message || "Appointment successfully reassigned.");
-          if (res.data) {
-            setDossier(res.data);
-          } else {
-            fetchDossier();
-          }
-          setTimeout(() => {
-            setIsAssignModalOpen(false);
-          }, 1200);
+          if (res.data) setDossier(res.data);
+          else fetchDossier();
+          setTimeout(() => setIsAssignModalOpen(false), 1200);
         } else {
           setActionErrorMsg(res?.message || "Failed to reassign appointment.");
         }
       } else {
-        // CALL ASSIGN API
         const payload = {
           appointmentId: targetApptId,
           doctorId: chosenDoctor._id,
@@ -236,14 +268,9 @@ export default function AppointmentDetailPage() {
         const res = await ClinicAPI.assignAppointmentToDoctor(payload);
         if (res && res.success) {
           setActionSuccessMsg(res.message || "Doctor successfully assigned.");
-          if (res.data) {
-            setDossier(res.data);
-          } else {
-            fetchDossier();
-          }
-          setTimeout(() => {
-            setIsAssignModalOpen(false);
-          }, 1200);
+          if (res.data) setDossier(res.data);
+          else fetchDossier();
+          setTimeout(() => setIsAssignModalOpen(false), 1200);
         } else {
           setActionErrorMsg(res?.message || "Failed to assign doctor.");
         }
@@ -257,18 +284,72 @@ export default function AppointmentDetailPage() {
     }
   };
 
+  // --- 5. Open Settlement & Discharge Modal (Step 2) ---
+  const handleOpenSettlementModal = () => {
+    const breakdown = pendingSettlementInfo?.billingBreakdown;
+    const balanceDue = breakdown?.pendingBalanceToCollect ?? 0;
+    const refundDue = breakdown?.refundDueToUser ?? 0;
+
+    setSettlementCollectedAmount(balanceDue > 0 ? balanceDue : 0);
+    setSettlementPaymentMethod("Cash");
+    setSettlementTxnRef("");
+    setSettlementError(null);
+
+    if (refundDue > 0) {
+      setSettlementNotes(`${breakdown?.actualStayDays || 1}-day actual stay settled; ₹${refundDue} excess deposit refunded at counter.`);
+    } else if (balanceDue > 0) {
+      setSettlementNotes(`Collected final stay balance of ₹${balanceDue} at reception counter.`);
+    } else {
+      setSettlementNotes("Final settlement verified. No balance due. Bed cleared.");
+    }
+
+    setIsSettlementModalOpen(true);
+  };
+
+  // --- 6. Submit Final Settlement & Complete Discharge ---
+  const handleConfirmSettlementAndDischarge = async (e) => {
+    e.preventDefault();
+    setSettlementSubmitting(true);
+    setSettlementError(null);
+
+    try {
+      const targetId = dossier?.bookingId || dossier?._id || appointmentParamId;
+      const payload = {
+        paymentMethod: settlementPaymentMethod,
+        collectedAmount: Number(settlementCollectedAmount) || 0,
+        transactionReference: settlementTxnRef.trim() || undefined,
+        notes: settlementNotes.trim() || "IPD case settled and discharged at reception",
+      };
+
+      const res = await ClinicAPI.settleAndDischargeIpdCase(targetId, payload);
+      if (res && res.success) {
+        setSettlementResultData(res);
+        setIsSettlementModalOpen(false);
+        fetchDossier(); // Refresh dossier status
+      } else {
+        setSettlementError(res?.message || "Failed to process settlement & discharge.");
+      }
+    } catch (err) {
+      console.error("Error processing settlement and discharge:", err);
+      setSettlementError(err?.response?.data?.message || err?.message || "Server error processing discharge settlement.");
+    } finally {
+      setSettlementSubmitting(false);
+    }
+  };
+
   const isAppointmentClosed =
     dossier?.status?.toLowerCase() === 'completed' ||
     dossier?.status?.toLowerCase() === 'cancelled';
 
   const hasAssignedDoctor = !!dossier?.doctorId;
   const currentAttendingDoc = typeof dossier?.doctorId === 'object' ? dossier.doctorId : null;
+  const isReadyForSettlement = !!pendingSettlementInfo && !isAppointmentClosed;
 
   return (
     <div className="min-h-screen bg-slate-50/50 max-w-7xl mx-auto text-slate-800 antialiased select-none text-left">
-      
+
       {/* Top Navigation & Action Buttons */}
-      <div className="flex items-center justify-between gap-4 mb-6 print:hidden">
+      <div className="flex items-center justify-between gap-4 mb-6 print:hidden flex-wrap">
         <button
           type="button"
           onClick={() => router.back()}
@@ -278,17 +359,28 @@ export default function AppointmentDetailPage() {
           <span>Back to Admissions</span>
         </button>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* IPD SETTLEMENT & DISCHARGE TRIGGER BUTTON */}
+          {isReadyForSettlement && (
+            <button
+              type="button"
+              onClick={handleOpenSettlementModal}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md shadow-emerald-700/20 animate-pulse"
+            >
+              <LogOut size={15} />
+              <span>Settle Bill &amp; Discharge</span>
+            </button>
+          )}
+
           {/* Quick Doctor Assignment Trigger */}
           {dossier && !isAppointmentClosed && (
             <button
               type="button"
               onClick={() => handleOpenAssignModal(hasAssignedDoctor)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-sm ${
-                hasAssignedDoctor
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-sm ${hasAssignedDoctor
                   ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
-              }`}
+                  : 'bg-[#3d3f96] hover:bg-[#2b2d75] text-white shadow-indigo-950/20'
+                }`}
             >
               {hasAssignedDoctor ? (
                 <>
@@ -318,7 +410,7 @@ export default function AppointmentDetailPage() {
 
       {/* Main Dossier Card Container */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-6 sm:p-9 space-y-7 print:border-none print:shadow-none print:p-0">
-        
+
         {/* Header Record Title */}
         <div className="border-b border-slate-100 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -337,7 +429,10 @@ export default function AppointmentDetailPage() {
 
           {dossier && (
             <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-              <span className="text-[11px] font-black uppercase px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className={`text-[11px] font-black uppercase px-3 py-1.5 rounded-xl border ${dossier.status === 'Completed'
+                  ? 'bg-slate-100 text-slate-700 border-slate-200'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}>
                 {dossier.status || "Confirmed"}
               </span>
               <span className="text-[11px] font-black uppercase px-3 py-1.5 rounded-xl bg-indigo-50 text-[#3d3f96] border border-indigo-100">
@@ -372,7 +467,53 @@ export default function AppointmentDetailPage() {
           </div>
         ) : (
           <div className="space-y-6">
-            
+
+            {/* --- IPD DISCHARGE PENDING CALLOUT BANNER --- */}
+            {isReadyForSettlement && (
+              <div className="p-5 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/20">
+                    <LogOut size={20} />
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500 text-white">
+                        Discharge Ready
+                      </span>
+                      <h4 className="text-sm font-black text-slate-900">
+                        Doctor Has Cleared Patient for Discharge
+                      </h4>
+                    </div>
+                    <p className="text-xs text-slate-600 font-medium">
+                      Doctor: <strong>{pendingSettlementInfo.doctor?.name || "Attending Consultant"}</strong> &bull; Stay: <strong>{pendingSettlementInfo.billingBreakdown?.actualStayDays || 1} Days ({pendingSettlementInfo.billingBreakdown?.exactStayHours || 24} hrs)</strong>
+                    </p>
+                    <div className="text-xs font-bold pt-1">
+                      {pendingSettlementInfo.billingBreakdown?.refundDueToUser > 0 ? (
+                        <span className="text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded">
+                          Refund Due to Patient: ₹{pendingSettlementInfo.billingBreakdown.refundDueToUser}
+                        </span>
+                      ) : pendingSettlementInfo.billingBreakdown?.pendingBalanceToCollect > 0 ? (
+                        <span className="text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded">
+                          Pending Balance to Collect: ₹{pendingSettlementInfo.billingBreakdown.pendingBalanceToCollect}
+                        </span>
+                      ) : (
+                        <span className="text-slate-600">All Charges Settled (₹0 Balance)</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenSettlementModal}
+                  className="px-5 py-3 rounded-xl bg-[#3d3f96] hover:bg-[#2b2d75] text-white text-xs font-black uppercase tracking-wider shadow-md shadow-indigo-950/15 flex items-center justify-center gap-2 shrink-0 transition-all cursor-pointer"
+                >
+                  <Receipt size={14} />
+                  <span>Settle Bill &amp; Release Bed</span>
+                </button>
+              </div>
+            )}
+
             {/* Top Status & Lifecycle Banner */}
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 flex-wrap">
@@ -440,7 +581,7 @@ export default function AppointmentDetailPage() {
                         Chief Medical Complaint
                       </span>
                       <p className="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed font-medium">
-                        "{dossier.bookingReason || primaryPatient.reasonForVisit}"
+                        &ldquo;{dossier.bookingReason || primaryPatient.reasonForVisit}&rdquo;
                       </p>
                     </div>
                   )}
@@ -546,19 +687,26 @@ export default function AppointmentDetailPage() {
               )}
             </div>
 
-            {/* 3. Inpatient Ward Stay & Bed Allocation (If IPD or Emergency) */}
+            {/* 3. Inpatient Ward Stay & Bed Allocation */}
             {dossier.wardName && (
               <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-50 pb-3">
+                <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
                   <div className="flex items-center gap-2 text-emerald-700">
                     <Bed size={18} />
                     <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
                       Inpatient Ward &amp; Bed Allocation
                     </h4>
                   </div>
-                  <span className="text-xs font-mono font-black text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-                    {dossier.stayDuration || 1} Days Stay
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono font-black text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+                      {dossier.stayDuration || 1} Days Stay
+                    </span>
+                    {dossier.status === 'Completed' && (
+                      <span className="text-xs font-black text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
+                        Bed Released (Available)
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -582,7 +730,7 @@ export default function AppointmentDetailPage() {
               </div>
             )}
 
-            {/* 4. Treatment History & Shift Handover Timeline (Audit Trail) */}
+            {/* 4. Treatment History & Shift Handover Timeline */}
             {Array.isArray(dossier.treatmentHistory) && dossier.treatmentHistory.length > 0 && (
               <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-50 pb-3">
@@ -690,20 +838,358 @@ export default function AppointmentDetailPage() {
               )}
             </div>
 
-            {/* Bottom Back Button */}
-            <div className="pt-2 flex justify-end print:hidden">
+            {/* Bottom Back & Discharge Action Buttons */}
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 print:hidden">
               <button
                 type="button"
                 onClick={() => router.back()}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-[#3d3f96] hover:bg-[#2d2f75] text-white transition-all cursor-pointer shadow-md shadow-indigo-950/15"
+                className="w-full sm:w-auto px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-wider bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition-all cursor-pointer"
               >
                 Return to Facility Admissions
               </button>
+
+              {isReadyForSettlement && (
+                <button
+                  type="button"
+                  onClick={handleOpenSettlementModal}
+                  className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-md shadow-emerald-700/20 flex items-center justify-center gap-2"
+                >
+                  <LogOut size={15} />
+                  <span>Settle Bill &amp; Discharge Patient</span>
+                </button>
+              )}
             </div>
 
           </div>
         )}
       </div>
+
+      {/* ========================================================================= */}
+      {/* --- IPD FINAL SETTLEMENT & DISCHARGE MODAL (STEP 2) ---                   */}
+      {/* ========================================================================= */}
+      {isSettlementModalOpen && pendingSettlementInfo && (
+        <div
+          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased"
+          role="dialog"
+        >
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsSettlementModalOpen(false)}
+          />
+
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden z-10 flex flex-col max-h-[92vh]">
+
+            {/* Modal Header */}
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-100">
+                    Final Discharge Settlement
+                  </span>
+                  <span className="font-mono font-bold text-xs text-slate-500">
+                    {pendingSettlementInfo.bookingId || dossier?.bookingId}
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-slate-900">
+                  Settle Bill &amp; Release Ward Bed ({pendingSettlementInfo.wardName} - {pendingSettlementInfo.bedNumber})
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsSettlementModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-5 flex-1 [&::-webkit-scrollbar]:hidden">
+
+              {/* Error notice */}
+              {settlementError && (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-2 text-xs text-rose-700 font-bold">
+                  <AlertCircle size={16} className="shrink-0" />
+                  <span>{settlementError}</span>
+                </div>
+              )}
+
+              {/* 24-Hour Stay & Itemized Billing Table */}
+              {pendingSettlementInfo.billingBreakdown && (
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2 text-xs">
+                    <span className="font-black uppercase tracking-wider text-slate-600">
+                      Stay Metrics
+                    </span>
+                    <span className="font-bold text-slate-800">
+                      {pendingSettlementInfo.billingBreakdown.actualStayDays} Day(s) &bull; {pendingSettlementInfo.billingBreakdown.exactStayHours} Hours Total
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Bed Charge (₹{pendingSettlementInfo.billingBreakdown.bedPricePerDay}/day &times; {pendingSettlementInfo.billingBreakdown.actualStayDays}d):</span>
+                      <span className="font-mono font-bold text-slate-800">₹{pendingSettlementInfo.billingBreakdown.actualBedCharge}</span>
+                    </div>
+
+                    <div className="flex justify-between text-slate-600">
+                      <span>Doctor Base Consultation Fee:</span>
+                      <span className="font-mono font-bold text-slate-800">₹{pendingSettlementInfo.billingBreakdown.doctorFee}</span>
+                    </div>
+
+                    {pendingSettlementInfo.billingBreakdown.extraServicesTotal > 0 && (
+                      <div className="flex justify-between text-slate-600">
+                        <span>Extra Services / Facilities:</span>
+                        <span className="font-mono font-bold text-slate-800">₹{pendingSettlementInfo.billingBreakdown.extraServicesTotal}</span>
+                      </div>
+                    )}
+
+                    {pendingSettlementInfo.billingBreakdown.discount > 0 && (
+                      <div className="flex justify-between text-emerald-700 font-bold">
+                        <span>Discount Applied:</span>
+                        <span className="font-mono">- ₹{pendingSettlementInfo.billingBreakdown.discount}</span>
+                      </div>
+                    )}
+
+                    <div className="pt-2 border-t border-slate-200 flex justify-between text-xs font-black text-slate-900">
+                      <span>Total Actual Hospital Bill:</span>
+                      <span className="font-mono text-sm text-[#3d3f96]">₹{pendingSettlementInfo.billingBreakdown.totalActualBill}</span>
+                    </div>
+
+                    <div className="flex justify-between text-slate-500 font-bold text-[11px]">
+                      <span>Initial Deposit Already Paid:</span>
+                      <span className="font-mono">₹{pendingSettlementInfo.billingBreakdown.depositAlreadyPaid}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Refund vs Balance Alert Card */}
+              {(() => {
+                const breakdown = pendingSettlementInfo.billingBreakdown;
+                const refundDue = breakdown?.refundDueToUser ?? 0;
+                const balanceDue = breakdown?.pendingBalanceToCollect ?? 0;
+
+                if (refundDue > 0) {
+                  return (
+                    <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs">
+                      <div>
+                        <span className="font-black text-emerald-800 uppercase block tracking-wider text-[10px]">
+                          Refund Due to Patient
+                        </span>
+                        <p className="text-emerald-700 font-medium">
+                          Patient discharged earlier than booked. Refund excess deposit at reception.
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xl font-black font-mono text-emerald-800 block">
+                          ₹{refundDue}
+                        </span>
+                        <span className="text-[10px] uppercase font-bold text-emerald-600">Excess Deposit</span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (balanceDue > 0) {
+                  return (
+                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-xs">
+                      <div>
+                        <span className="font-black text-amber-900 uppercase block tracking-wider text-[10px]">
+                          Pending Balance to Collect
+                        </span>
+                        <p className="text-amber-700 font-medium">
+                          Stay duration or services exceeded initial deposit. Collect remaining amount.
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xl font-black font-mono text-amber-900 block">
+                          ₹{balanceDue}
+                        </span>
+                        <span className="text-[10px] uppercase font-bold text-amber-700">Remaining Due</span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="p-3.5 bg-slate-100 rounded-2xl text-xs font-bold text-slate-700 text-center">
+                    All hospital charges are fully settled. (₹0 Balance Due)
+                  </div>
+                );
+              })()}
+
+              {/* Settlement Form Controls */}
+              <form onSubmit={handleConfirmSettlementAndDischarge} id="settle-form" className="space-y-4 text-xs text-left">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-black text-slate-700 uppercase tracking-wider text-[10px] block mb-1">
+                      Payment / Settlement Mode
+                    </label>
+                    <select
+                      value={settlementPaymentMethod}
+                      onChange={(e) => setSettlementPaymentMethod(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-slate-800 outline-none focus:bg-white focus:border-[#3d3f96]"
+                    >
+                      <option value="Cash">Cash (Counter)</option>
+                      <option value="UPI">UPI / QR Transfer</option>
+                      <option value="Card">Credit / Debit POS Card</option>
+                      <option value="Online">Online Gateway</option>
+                      <option value="COD">COD</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-black text-slate-700 uppercase tracking-wider text-[10px] block mb-1">
+                      Amount Collected Now (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={settlementCollectedAmount}
+                      onChange={(e) => setSettlementCollectedAmount(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-black text-slate-800 outline-none focus:bg-white focus:border-[#3d3f96]"
+                    />
+                  </div>
+                </div>
+
+                {settlementPaymentMethod !== "Cash" && (
+                  <div>
+                    <label className="font-black text-slate-700 uppercase tracking-wider text-[10px] block mb-1">
+                      Transaction Reference / POS Slip #
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., SETTLE-IPD-9901 or UPI Ref ID"
+                      value={settlementTxnRef}
+                      onChange={(e) => setSettlementTxnRef(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-medium text-slate-800 outline-none focus:bg-white focus:border-[#3d3f96]"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="font-black text-slate-700 uppercase tracking-wider text-[10px] block mb-1">
+                    Reception Settlement Notes
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={settlementNotes}
+                    onChange={(e) => setSettlementNotes(e.target.value)}
+                    placeholder="Enter notes regarding final billing or refund..."
+                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl font-medium text-slate-800 outline-none focus:bg-white focus:border-[#3d3f96]"
+                  />
+                </div>
+              </form>
+
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsSettlementModalOpen(false)}
+                className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                form="settle-form"
+                disabled={settlementSubmitting}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white transition-all cursor-pointer shadow-md shadow-emerald-700/20"
+              >
+                {settlementSubmitting && <Loader2 size={14} className="animate-spin" />}
+                <span>
+                  Confirm Discharge &amp; Free Bed
+                </span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* --- SETTLEMENT SUCCESS CONFIRMATION RECEIPT MODAL ---                     */}
+      {/* ========================================================================= */}
+      {settlementResultData && (
+        <div
+          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased"
+          role="dialog"
+        >
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setSettlementResultData(null)}
+          />
+
+          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-8 text-center space-y-5 z-10 animate-in fade-in zoom-in-95">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl mx-auto shadow-inner">
+              <CheckCheck size={32} />
+            </div>
+
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                Discharge &amp; Settlement Complete
+              </span>
+              <h3 className="text-xl font-black text-slate-900 mt-2">
+                Bed Released to Available
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                {settlementResultData.message || "IPD case settled & bed released."}
+              </p>
+            </div>
+
+            {settlementResultData.settlementSummary && (
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-left text-xs space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">Total Bill:</span>
+                  <span className="font-mono font-black text-slate-900">
+                    ₹{settlementResultData.settlementSummary.totalActualBill}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">Deposit Paid:</span>
+                  <span className="font-mono font-bold text-slate-700">
+                    ₹{settlementResultData.settlementSummary.previousPaid}
+                  </span>
+                </div>
+                {settlementResultData.settlementSummary.refundDueToUser > 0 ? (
+                  <div className="flex justify-between text-emerald-700 font-black">
+                    <span>Refunded to Patient:</span>
+                    <span className="font-mono">₹{settlementResultData.settlementSummary.refundDueToUser}</span>
+                  </div>
+                ) : (
+                  <div className="flex justify-between text-slate-900 font-black">
+                    <span>Collected at Discharge:</span>
+                    <span className="font-mono">₹{settlementResultData.settlementSummary.collectedNow}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-all"
+              >
+                <Printer size={14} />
+                <span>Print Bill</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettlementResultData(null)}
+                className="flex-1 py-3 rounded-2xl bg-[#3d3f96] hover:bg-[#2b2d75] text-white text-xs font-black uppercase tracking-wider shadow-md shadow-indigo-950/15 transition-all"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* --- DOCTOR ASSIGNMENT / REASSIGNMENT MODAL --- */}
       {isAssignModalOpen && (
@@ -719,9 +1205,9 @@ export default function AppointmentDetailPage() {
 
           {/* Modal Container */}
           <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden z-10 flex flex-col max-h-[90vh]">
-            
+
             {/* Modal Header */}
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-black uppercase text-[#3d3f96] bg-indigo-50 px-2.5 py-0.5 rounded-md border border-indigo-100">
@@ -747,7 +1233,7 @@ export default function AppointmentDetailPage() {
 
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-5 flex-1 [&::-webkit-scrollbar]:hidden">
-              
+
               {/* Alert: Warning if Pre-Selected Doctor is Unavailable */}
               {doctorWarning && (
                 <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-2.5 text-xs text-amber-800">
@@ -790,11 +1276,10 @@ export default function AppointmentDetailPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedSpeciality('ALL')}
-                      className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${
-                        selectedSpeciality === 'ALL'
+                      className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${selectedSpeciality === 'ALL'
                           ? 'bg-[#3d3f96] text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
+                        }`}
                     >
                       All Specialities
                     </button>
@@ -803,11 +1288,10 @@ export default function AppointmentDetailPage() {
                         key={spec}
                         type="button"
                         onClick={() => setSelectedSpeciality(spec)}
-                        className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${
-                          selectedSpeciality === spec
+                        className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${selectedSpeciality === spec
                             ? 'bg-[#3d3f96] text-white'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
+                          }`}
                       >
                         {spec}
                       </button>
@@ -847,13 +1331,12 @@ export default function AppointmentDetailPage() {
                           onClick={() => {
                             if (!isCurrentlyAssigned) setChosenDoctor(doc);
                           }}
-                          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                            isCurrentlyAssigned
+                          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${isCurrentlyAssigned
                               ? 'bg-slate-100/60 border-slate-200 opacity-60 cursor-not-allowed'
                               : isSelected
-                              ? 'bg-indigo-50/80 border-[#3d3f96] ring-2 ring-indigo-200 shadow-xs'
-                              : 'bg-white hover:bg-slate-50 border-slate-200/80'
-                          }`}
+                                ? 'bg-indigo-50/80 border-[#3d3f96] ring-2 ring-indigo-200 shadow-xs'
+                                : 'bg-white hover:bg-slate-50 border-slate-200/80'
+                            }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
@@ -949,7 +1432,7 @@ export default function AppointmentDetailPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+            <div className="p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsAssignModalOpen(false)}
