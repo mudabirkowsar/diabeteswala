@@ -5,11 +5,34 @@ import toast from 'react-hot-toast';
 import { Pill, X, Search, Plus, Trash2, Building2, RefreshCw } from 'lucide-react';
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
 
+const normalizeMedicine = (m) => ({
+    medicineId: m.medicineId || null,
+    name: m.name || '',
+    isCustomGeneric: Boolean(m.isCustomGeneric || !m.medicineId),
+    genericComposition: m.genericComposition || '',
+    strength: m.strength || '',
+    frequency: m.frequency || m.time || 'b.d. (Twice a day)',
+    doseInterval: m.doseInterval || m.dose || '1-0-1',
+    duration: m.duration || '5 Days',
+    quantity: m.quantity ?? 1,
+    dispenseQuantity: m.dispenseQuantity || '10 Tablets',
+    administrationTiming: m.administrationTiming || m.instructions || 'p.c. (After meals)',
+    timeSchedule: m.timeSchedule || {
+        morning: true,
+        afternoon: false,
+        evening: false,
+        night: true,
+        mealRelation: 'After Meal',
+        customTimes: ['09:00 AM', '09:00 PM']
+    }
+});
+
 export default function AddMedicines({
     isOpen,
     onClose,
     appointmentId,
     initialPrescription = null,
+    isBedsideDoctor = false, // <-- Flag to identify bedside specialist
     onSuccess
 }) {
     const [submitting, setSubmitting] = useState(false);
@@ -31,7 +54,28 @@ export default function AddMedicines({
     // Selected Medicines Queue
     const [prescribedMedicines, setPrescribedMedicines] = useState([]);
 
+    // Sync/Reset form whenever modal opens
     useEffect(() => {
+        if (!isOpen) return;
+
+        setSearchQuery('');
+        setSearchResults([]);
+
+        // IF OPENED BY BEDSIDE DOCTOR -> ALWAYS START WITH CLEAN EMPTY SLATE
+        if (isBedsideDoctor) {
+            setChiefComplaints('');
+            setDiagnosis('');
+            setDoctorSuggestions('');
+            setAdvisedInvestigations('');
+            setAdviceGiven('');
+            setSpecialInstructions('');
+            setNextAppointment('');
+            setPrescribedMedicines([]);
+            setPharmacyDeliveryNote('Bedside specialist consultation Rx - deliver to patient in Observation Ward');
+            return;
+        }
+
+        // IF PRIMARY DOCTOR -> Populate existing prescription if available
         if (initialPrescription) {
             setChiefComplaints(initialPrescription.chiefComplaints || '');
             setDiagnosis(
@@ -44,15 +88,26 @@ export default function AddMedicines({
             setAdviceGiven(initialPrescription.adviceGiven || '');
             setSpecialInstructions(initialPrescription.specialInstructions || '');
             setNextAppointment(initialPrescription.nextAppointment || '');
-            if (initialPrescription.medicines?.length) {
-                setPrescribedMedicines(initialPrescription.medicines);
-            }
+            setPrescribedMedicines(
+                Array.isArray(initialPrescription.medicines)
+                    ? initialPrescription.medicines.map(normalizeMedicine)
+                    : []
+            );
+        } else {
+            setChiefComplaints('');
+            setDiagnosis('');
+            setDoctorSuggestions('');
+            setAdvisedInvestigations('');
+            setAdviceGiven('');
+            setSpecialInstructions('');
+            setNextAppointment('');
+            setPrescribedMedicines([]);
         }
-    }, [initialPrescription]);
+    }, [initialPrescription, isBedsideDoctor, isOpen]);
 
     // Live Database Catalog Search
     useEffect(() => {
-        if (!searchQuery.trim() || searchQuery.length < 2) {
+        if (!isOpen || !searchQuery.trim() || searchQuery.length < 2) {
             setSearchResults([]);
             return;
         }
@@ -75,20 +130,20 @@ export default function AddMedicines({
         }, 300);
 
         return () => clearTimeout(delayDebounceFn);
-    }, [searchQuery]);
+    }, [searchQuery, isOpen]);
 
     if (!isOpen) return null;
 
-    // Add selected item from catalog
     const handleAddMedicineFromCatalog = (item) => {
         const newMed = {
             medicineId: item._id,
-            name: item.name,
+            name: item.name || '',
             genericComposition: item.saltComposition || '',
             strength: item.strength || '',
             frequency: 'b.d. (Twice a day)',
             doseInterval: '1-0-1',
             duration: '5 Days',
+            quantity: 1,
             dispenseQuantity: '10 Tablets',
             administrationTiming: 'p.c. (After meals)',
             timeSchedule: {
@@ -100,12 +155,11 @@ export default function AddMedicines({
                 customTimes: ['09:00 AM', '09:00 PM']
             }
         };
-        setPrescribedMedicines([...prescribedMedicines, newMed]);
+        setPrescribedMedicines((prev) => [...prev, newMed]);
         setSearchQuery('');
         setSearchResults([]);
     };
 
-    // Add empty custom generic entry
     const handleAddCustomMedicine = () => {
         const newMed = {
             medicineId: null,
@@ -116,6 +170,7 @@ export default function AddMedicines({
             frequency: 'b.d. (Twice a day)',
             doseInterval: '1-0-1',
             duration: '5 Days',
+            quantity: 1,
             dispenseQuantity: '10 Tablets',
             administrationTiming: 'p.c. (After meals)',
             timeSchedule: {
@@ -127,27 +182,34 @@ export default function AddMedicines({
                 customTimes: ['09:00 AM', '09:00 PM']
             }
         };
-        setPrescribedMedicines([...prescribedMedicines, newMed]);
+        setPrescribedMedicines((prev) => [...prev, newMed]);
     };
 
     const handleUpdateMedicineField = (index, field, value) => {
-        const updated = [...prescribedMedicines];
-        updated[index][field] = value;
-        setPrescribedMedicines(updated);
+        setPrescribedMedicines((prev) => {
+            const updated = [...prev];
+            updated[index] = { ...updated[index], [field]: value };
+            return updated;
+        });
     };
 
     const handleToggleSchedule = (index, slot) => {
-        const updated = [...prescribedMedicines];
-        const currentSched = updated[index].timeSchedule || {};
-        updated[index].timeSchedule = {
-            ...currentSched,
-            [slot]: !currentSched[slot]
-        };
-        setPrescribedMedicines(updated);
+        setPrescribedMedicines((prev) => {
+            const updated = [...prev];
+            const currentSched = updated[index].timeSchedule || {};
+            updated[index] = {
+                ...updated[index],
+                timeSchedule: {
+                    ...currentSched,
+                    [slot]: !currentSched[slot]
+                }
+            };
+            return updated;
+        });
     };
 
     const handleRemoveMedicine = (index) => {
-        setPrescribedMedicines(prescribedMedicines.filter((_, i) => i !== index));
+        setPrescribedMedicines((prev) => prev.filter((_, i) => i !== index));
     };
 
     // Submit IPD Prescription & Dispatch to Pharmacy
@@ -158,8 +220,19 @@ export default function AddMedicines({
             return;
         }
 
+        const hasEmptyName = prescribedMedicines.some((m) => !m.name || !m.name.trim());
+        if (hasEmptyName) {
+            toast.error("Every medication must have a valid medicine name");
+            return;
+        }
+
         setSubmitting(true);
         try {
+            const cleanedMedicines = prescribedMedicines.map((m) => ({
+                ...m,
+                name: m.name.trim()
+            }));
+
             const payload = {
                 chiefComplaints: chiefComplaints.trim(),
                 diagnosis: diagnosis.split(',').map((s) => s.trim()).filter(Boolean),
@@ -168,7 +241,7 @@ export default function AddMedicines({
                 adviceGiven: adviceGiven.trim(),
                 specialInstructions: specialInstructions.trim(),
                 nextAppointment: nextAppointment.trim(),
-                medicines: prescribedMedicines
+                medicines: cleanedMedicines
             };
 
             const rxRes = await ClinicDoctorAPI.prescribeIpdPatient(appointmentId, payload);
@@ -176,22 +249,22 @@ export default function AddMedicines({
             if (rxRes && rxRes.success) {
                 toast.success(rxRes.message || "IPD Prescription saved successfully!");
 
-                const createdPrescriptionId = rxRes.prescriptionId || rxRes.data?.prescription?._id;
+                const createdPrescriptionId =
+                    rxRes.prescriptionId || rxRes.data?.prescription?._id || rxRes.data?._id;
 
-                // Send directly to clinic pharmacy if toggled
                 if (sendToPharmacyImmediately && createdPrescriptionId) {
                     try {
                         const pharmacyPayload = {
                             prescriptionId: createdPrescriptionId,
-                            notes: pharmacyDeliveryNote || "Deliver to patient in ward",
-                            medicines: prescribedMedicines.map((m) => ({
+                            notes: pharmacyDeliveryNote.trim() || "Deliver to patient in ward",
+                            medicines: cleanedMedicines.map((m) => ({
                                 medicineId: m.medicineId,
                                 name: m.name,
                                 strength: m.strength,
                                 doseInterval: m.doseInterval,
                                 frequency: m.frequency,
                                 duration: m.duration,
-                                quantity: 1,
+                                quantity: Math.max(1, Number(m.quantity) || 1),
                                 dispenseQuantity: m.dispenseQuantity,
                                 administrationTiming: m.administrationTiming,
                                 timeSchedule: m.timeSchedule
@@ -230,9 +303,13 @@ export default function AddMedicines({
                             <Pill size={20} />
                         </div>
                         <div>
-                            <h3 className="text-base font-black text-slate-900">Ward Posology &amp; Inpatient Rx</h3>
+                            <h3 className="text-base font-black text-slate-900">
+                                {isBedsideDoctor ? 'Bedside Specialist Posology & Rx' : 'Ward Posology & Inpatient Rx'}
+                            </h3>
                             <p className="text-xs text-slate-400 font-medium">
-                                Prescribe bed-side medicines, intake schedules &amp; dispatch to Clinic Pharmacy
+                                {isBedsideDoctor
+                                    ? 'Prescribe specialist consultation medicines & send to Clinic Pharmacy'
+                                    : 'Prescribe bedside medicines, intake schedules & dispatch to Clinic Pharmacy'}
                             </p>
                         </div>
                     </div>
@@ -251,11 +328,11 @@ export default function AddMedicines({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
                             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                                Chief Complaints
+                                Chief Complaints {isBedsideDoctor ? '(Specialist Findings)' : ''}
                             </label>
                             <input
                                 type="text"
-                                placeholder="e.g., Post-op pain and elevated blood glucose"
+                                placeholder={isBedsideDoctor ? "e.g., Uncontrolled post-op blood sugar spikes" : "e.g., Post-op pain and elevated blood glucose"}
                                 value={chiefComplaints}
                                 onChange={(e) => setChiefComplaints(e.target.value)}
                                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
@@ -267,7 +344,7 @@ export default function AddMedicines({
                             </label>
                             <input
                                 type="text"
-                                placeholder="Post-Operative Care, Type 2 Diabetes"
+                                placeholder={isBedsideDoctor ? "e.g., Secondary hyperglycemia, diabetic ketoacidosis risk" : "Post-Operative Care, Type 2 Diabetes"}
                                 value={diagnosis}
                                 onChange={(e) => setDiagnosis(e.target.value)}
                                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
@@ -326,7 +403,7 @@ export default function AddMedicines({
                                                 </span>
                                             )}
                                             <span className="font-mono font-bold text-slate-800 text-xs">
-                                                ₹{item.sellingPrice || item.mrp}
+                                                ₹{item.sellingPrice ?? item.mrp ?? 0}
                                             </span>
                                         </div>
                                     </div>
@@ -352,17 +429,27 @@ export default function AddMedicines({
                                         <div className="flex items-center justify-between gap-3">
                                             <input
                                                 type="text"
-                                                placeholder="Medicine Name"
+                                                required
+                                                placeholder="Medicine Name *"
                                                 value={med.name}
                                                 onChange={(e) => handleUpdateMedicineField(idx, 'name', e.target.value)}
-                                                className="w-1/2 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900"
+                                                className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900"
                                             />
                                             <input
                                                 type="text"
                                                 placeholder="Strength (650mg)"
                                                 value={med.strength}
                                                 onChange={(e) => handleUpdateMedicineField(idx, 'strength', e.target.value)}
-                                                className="w-1/4 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 font-mono"
+                                                className="w-28 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 font-mono"
+                                            />
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                placeholder="Qty"
+                                                title="Units to dispense"
+                                                value={med.quantity ?? 1}
+                                                onChange={(e) => handleUpdateMedicineField(idx, 'quantity', e.target.value)}
+                                                className="w-16 px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-700"
                                             />
                                             <button
                                                 type="button"
@@ -416,7 +503,7 @@ export default function AddMedicines({
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-2 text-xs">
+                                        <div className="flex flex-wrap items-center gap-2 text-xs">
                                             <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">Schedule:</span>
                                             {['morning', 'afternoon', 'evening', 'night'].map((slot) => {
                                                 const isChecked = !!med.timeSchedule?.[slot];
@@ -466,6 +553,46 @@ export default function AddMedicines({
                                 value={advisedInvestigations}
                                 onChange={(e) => setAdvisedInvestigations(e.target.value)}
                                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium text-slate-800 resize-none"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Additional Advice & Follow-up */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        <div>
+                            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                                General Advice Given
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="Bed rest, high hydration"
+                                value={adviceGiven}
+                                onChange={(e) => setAdviceGiven(e.target.value)}
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium text-slate-800"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                                Special Nursing Instructions
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="Monitor vitals Q4H"
+                                value={specialInstructions}
+                                onChange={(e) => setSpecialInstructions(e.target.value)}
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium text-slate-800"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                                Next Review / Follow-up
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="Morning rounds / 7 Days"
+                                value={nextAppointment}
+                                onChange={(e) => setNextAppointment(e.target.value)}
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium text-slate-800"
                             />
                         </div>
                     </div>

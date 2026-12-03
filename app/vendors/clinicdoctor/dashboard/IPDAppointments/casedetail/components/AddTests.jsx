@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { FlaskConical, X, Search, Trash2, RefreshCw } from 'lucide-react';
+import { FlaskConical, X, Search, Trash2, RefreshCw, Building2 } from 'lucide-react';
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
 
 export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) {
@@ -17,6 +17,16 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
     const [priority, setPriority] = useState('Urgent'); // 'Routine' | 'Urgent'
     const [notes, setNotes] = useState('Bedside blood sample collection in Observation Ward');
 
+    // Reset state when modal opens/closes
+    useEffect(() => {
+        if (!isOpen) {
+            setSelectedItems([]);
+            setSearchQuery('');
+            setPriority('Urgent');
+            setNotes('Bedside blood sample collection in Observation Ward');
+        }
+    }, [isOpen]);
+
     // Fetch Tests and Packages Catalog
     useEffect(() => {
         if (!isOpen) return;
@@ -28,8 +38,11 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
                     search: searchQuery.trim()
                 });
                 if (res && res.success) {
-                    setTestsList(res.tests || []);
-                    setPackagesList(res.packages || []);
+                    setTestsList(res.tests || res.data?.tests || []);
+                    setPackagesList(res.packages || res.data?.packages || []);
+                } else {
+                    setTestsList([]);
+                    setPackagesList([]);
                 }
             } catch (err) {
                 console.error("Error loading IPD lab tests catalog:", err);
@@ -49,13 +62,13 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
             toast.error("Test is already in referral list");
             return;
         }
-        setSelectedItems([
-            ...selectedItems,
+        setSelectedItems((prev) => [
+            ...prev,
             {
                 testId: test._id,
                 packageId: null,
                 name: test.name,
-                price: test.price || test.mrp || 0,
+                price: Number(test.price ?? test.mrp ?? 0),
                 instructions: test.precaution || "Collect bedside sample"
             }
         ]);
@@ -66,20 +79,30 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
             toast.error("Package is already in referral list");
             return;
         }
-        setSelectedItems([
-            ...selectedItems,
+        setSelectedItems((prev) => [
+            ...prev,
             {
                 testId: null,
                 packageId: pkg._id,
                 name: pkg.name,
-                price: pkg.price || pkg.mrp || 0,
-                instructions: pkg.precaution || (pkg.isFastingRequired ? `Fasting ${pkg.fastingDuration}` : "Bedside sample collection")
+                price: Number(pkg.price ?? pkg.mrp ?? 0),
+                instructions:
+                    pkg.precaution ||
+                    (pkg.isFastingRequired ? `Fasting ${pkg.fastingDuration || ''}`.trim() : "Bedside sample collection")
             }
         ]);
     };
 
+    const handleUpdateInstruction = (index, value) => {
+        setSelectedItems((prev) => {
+            const updated = [...prev];
+            updated[index] = { ...updated[index], instructions: value };
+            return updated;
+        });
+    };
+
     const handleRemoveItem = (index) => {
-        setSelectedItems(selectedItems.filter((_, i) => i !== index));
+        setSelectedItems((prev) => prev.filter((_, i) => i !== index));
     };
 
     const handleSendToLab = async (e) => {
@@ -113,7 +136,7 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
         }
     };
 
-    const totalEstimate = selectedItems.reduce((acc, curr) => acc + (curr.price || 0), 0);
+    const totalEstimate = selectedItems.reduce((acc, curr) => acc + (Number(curr.price) || 0), 0);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
@@ -186,23 +209,36 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
                             <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
                                 Diagnostic Tests ({testsList.length})
                             </span>
-                            {testsList.map((test) => (
-                                <div
-                                    key={test._id}
-                                    onClick={() => handleSelectTest(test)}
-                                    className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50/70 border border-slate-200/80 transition cursor-pointer flex items-center justify-between text-xs"
-                                >
-                                    <div>
-                                        <strong className="text-slate-900 block font-bold">{test.name}</strong>
-                                        <span className="text-[10px] text-slate-500">
-                                            Sample: {test.sampleType} • {test.reportTime}
+                            {testsList.length === 0 ? (
+                                <p className="text-[11px] text-slate-400 italic p-3 bg-slate-50 rounded-xl">
+                                    No matching individual tests found.
+                                </p>
+                            ) : (
+                                testsList.map((test) => (
+                                    <div
+                                        key={test._id}
+                                        onClick={() => handleSelectTest(test)}
+                                        className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50/70 border border-slate-200/80 transition cursor-pointer flex items-center justify-between text-xs gap-2"
+                                    >
+                                        <div>
+                                            <div className="flex items-center gap-1.5">
+                                                <strong className="text-slate-900 font-bold">{test.name}</strong>
+                                                {test.inClinicLab && (
+                                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                                        <Building2 size={9} /> In-House
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <span className="text-[10px] text-slate-500">
+                                                Sample: {test.sampleType || 'Blood'} • {test.reportTime || 'Same Day'}
+                                            </span>
+                                        </div>
+                                        <span className="font-mono font-black text-purple-900 shrink-0">
+                                            ₹{test.price ?? test.mrp ?? 0}
                                         </span>
                                     </div>
-                                    <span className="font-mono font-black text-purple-900">
-                                        ₹{test.price || test.mrp}
-                                    </span>
-                                </div>
-                            ))}
+                                ))
+                            )}
                         </div>
 
                         {/* Health Packages */}
@@ -210,23 +246,36 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
                             <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
                                 Diagnostic Panels &amp; Packages ({packagesList.length})
                             </span>
-                            {packagesList.map((pkg) => (
-                                <div
-                                    key={pkg._id}
-                                    onClick={() => handleSelectPackage(pkg)}
-                                    className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50/70 border border-slate-200/80 transition cursor-pointer flex items-center justify-between text-xs"
-                                >
-                                    <div>
-                                        <strong className="text-slate-900 block font-bold">{pkg.name}</strong>
-                                        <span className="text-[10px] text-slate-500">
-                                            {pkg.totalTestsIncluded} Tests • {pkg.reportTime}
+                            {packagesList.length === 0 ? (
+                                <p className="text-[11px] text-slate-400 italic p-3 bg-slate-50 rounded-xl">
+                                    No matching packages found.
+                                </p>
+                            ) : (
+                                packagesList.map((pkg) => (
+                                    <div
+                                        key={pkg._id}
+                                        onClick={() => handleSelectPackage(pkg)}
+                                        className="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50/70 border border-slate-200/80 transition cursor-pointer flex items-center justify-between text-xs gap-2"
+                                    >
+                                        <div>
+                                            <div className="flex items-center gap-1.5">
+                                                <strong className="text-slate-900 font-bold">{pkg.name}</strong>
+                                                {pkg.inClinicLab && (
+                                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                                        <Building2 size={9} /> In-House
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <span className="text-[10px] text-slate-500">
+                                                {pkg.totalTestsIncluded ?? 1} Tests • {pkg.reportTime || 'Same Day'}
+                                            </span>
+                                        </div>
+                                        <span className="font-mono font-black text-purple-900 shrink-0">
+                                            ₹{pkg.price ?? pkg.mrp ?? 0}
                                         </span>
                                     </div>
-                                    <span className="font-mono font-black text-purple-900">
-                                        ₹{pkg.price || pkg.mrp}
-                                    </span>
-                                </div>
-                            ))}
+                                ))
+                            )}
                         </div>
                     </div>
 
@@ -250,13 +299,19 @@ export default function AddTests({ isOpen, onClose, appointmentId, onSuccess }) 
                                 {selectedItems.map((item, idx) => (
                                     <div
                                         key={idx}
-                                        className="p-3 bg-purple-50/50 border border-purple-200/70 rounded-2xl flex items-center justify-between text-xs"
+                                        className="p-3 bg-purple-50/50 border border-purple-200/70 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                                     >
-                                        <div className="space-y-0.5">
+                                        <div className="space-y-1 flex-1">
                                             <strong className="text-slate-900 block font-bold">{item.name}</strong>
-                                            <span className="text-[11px] text-slate-500 italic">{item.instructions}</span>
+                                            <input
+                                                type="text"
+                                                value={item.instructions}
+                                                onChange={(e) => handleUpdateInstruction(idx, e.target.value)}
+                                                placeholder="Collection instructions..."
+                                                className="w-full px-2.5 py-1 bg-white border border-purple-200/80 rounded-lg text-[11px] text-slate-700"
+                                            />
                                         </div>
-                                        <div className="flex items-center gap-3">
+                                        <div className="flex items-center justify-end gap-3 shrink-0">
                                             <span className="font-mono font-black text-purple-900">₹{item.price}</span>
                                             <button
                                                 type="button"

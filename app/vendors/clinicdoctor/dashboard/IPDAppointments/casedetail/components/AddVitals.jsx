@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { Activity, X, HeartPulse, RefreshCw } from 'lucide-react';
+import { Activity, X, RefreshCw } from 'lucide-react';
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
 
 export default function AddVitals({
@@ -21,26 +21,39 @@ export default function AddVitals({
         notes: ''
     });
 
-    // Pre-populate existing vitals if available
+    // Re-sync vitals whenever modal opens
     useEffect(() => {
-        if (initialVitals) {
-            setVitals({
-                bp: initialVitals.bp || '',
-                pulse: initialVitals.pulse || '',
-                temp: initialVitals.temp || '',
-                spo2: initialVitals.spo2 || '',
-                notes: initialVitals.notes || ''
-            });
-        }
-    }, [initialVitals]);
+        if (!isOpen) return;
+        setVitals({
+            bp: initialVitals?.bp || '',
+            pulse: initialVitals?.pulse || '',
+            temp: initialVitals?.temp || '',
+            spo2: initialVitals?.spo2 || '',
+            notes: initialVitals?.notes || ''
+        });
+    }, [initialVitals, isOpen]);
 
     if (!isOpen) return null;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        const hasAnyValue = Object.values(vitals).some((val) => String(val || '').trim().length > 0);
+        if (!hasAnyValue) {
+            toast.error("Please enter at least one vital sign or observation note");
+            return;
+        }
+
         setLoading(true);
         try {
-            const res = await ClinicDoctorAPI.updateIpdPatientVitals(appointmentId, vitals);
+            const payload = {
+                bp: vitals.bp.trim(),
+                pulse: vitals.pulse.trim(),
+                temp: vitals.temp.trim(),
+                spo2: vitals.spo2.trim(),
+                notes: vitals.notes.trim()
+            };
+            const res = await ClinicDoctorAPI.updateIpdPatientVitals(appointmentId, payload);
             if (res && res.success) {
                 toast.success(res.message || "IPD Patient vitals recorded successfully!");
                 if (onSuccess) onSuccess();

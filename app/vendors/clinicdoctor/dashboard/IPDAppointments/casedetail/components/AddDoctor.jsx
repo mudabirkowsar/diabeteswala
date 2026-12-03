@@ -9,12 +9,7 @@ import {
     Stethoscope,
     CheckCircle2,
     RefreshCw,
-    ArrowRightLeft,
-    UserCheck,
-    AlertTriangle,
-    ShieldAlert,
-    Building2,
-    Check
+    ArrowRightLeft
 } from 'lucide-react';
 
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
@@ -45,7 +40,18 @@ export default function AddDoctor({
 
     // Flow B: Bedside Secondary Doctor Fields
     const [bedsideReason, setBedsideReason] = useState('Bedside specialist consultation for diabetic & post-op monitoring');
-    const [patientCondition, setPatientCondition] = useState('Stable'); // 'Stable' | 'Critical' | 'Guarded'
+    const [patientCondition, setPatientCondition] = useState('Stable'); // 'Stable' | 'Guarded' | 'Critical'
+
+    // Reset state when modal closes
+    useEffect(() => {
+        if (!isOpen) {
+            setSelectedDoctorId('');
+            setSelectedDoctor(null);
+            setSearchQuery('');
+            setSpecialityFilter('');
+            setPriority('Urgent');
+        }
+    }, [isOpen]);
 
     // Fetch Available Clinic Doctors
     const fetchDoctors = useCallback(async () => {
@@ -60,7 +66,8 @@ export default function AddDoctor({
 
             const res = await ClinicDoctorAPI.getAvailableClinicDoctorsForIpd(params);
             if (res && res.success) {
-                setDoctors(res.data || []);
+                const list = Array.isArray(res.data) ? res.data : (res.data?.doctors || []);
+                setDoctors(list);
             } else {
                 setDoctors([]);
             }
@@ -74,11 +81,12 @@ export default function AddDoctor({
     }, [isOpen, appointmentId, searchQuery, specialityFilter]);
 
     useEffect(() => {
+        if (!isOpen) return;
         const timer = setTimeout(() => {
             fetchDoctors();
         }, 300);
         return () => clearTimeout(timer);
-    }, [fetchDoctors]);
+    }, [fetchDoctors, isOpen]);
 
     if (!isOpen) return null;
 
@@ -89,6 +97,14 @@ export default function AddDoctor({
         }
         setSelectedDoctorId(doc._id);
         setSelectedDoctor(doc);
+    };
+
+    const handleClose = () => {
+        setSelectedDoctorId('');
+        setSelectedDoctor(null);
+        setSearchQuery('');
+        setSpecialityFilter('');
+        onClose();
     };
 
     const handleSubmit = async (e) => {
@@ -102,7 +118,6 @@ export default function AddDoctor({
         setSubmitting(true);
         try {
             if (activeMode === 'transfer') {
-                // Flow A: Full IPD Case Transfer
                 if (!transferReason.trim()) {
                     toast.error('Please specify the handover reason.');
                     setSubmitting(false);
@@ -124,7 +139,6 @@ export default function AddDoctor({
                     toast.error(res?.message || 'Failed to initiate case transfer');
                 }
             } else {
-                // Flow B: Call Bedside Secondary Doctor
                 if (!bedsideReason.trim()) {
                     toast.error('Please enter the reason for the bedside consultation.');
                     setSubmitting(false);
@@ -154,14 +168,6 @@ export default function AddDoctor({
         } finally {
             setSubmitting(false);
         }
-    };
-
-    const handleClose = () => {
-        setSelectedDoctorId('');
-        setSelectedDoctor(null);
-        setSearchQuery('');
-        setSpecialityFilter('');
-        onClose();
     };
 
     return (
@@ -336,17 +342,17 @@ export default function AddDoctor({
                                                     <div className="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
                                                         <span>{doc.qualification || 'MBBS'}</span>
                                                         <span>•</span>
-                                                        <span>{doc.experienceYears || 0} Yrs Exp</span>
+                                                        <span>{doc.experienceYears ?? 0} Yrs Exp</span>
                                                     </div>
                                                 </div>
                                             </div>
 
                                             <div className="text-right">
                                                 <span className="font-mono font-black text-xs text-slate-900 block">
-                                                    ₹{doc.fees?.clinic || 0}
+                                                    ₹{doc.fees?.clinic ?? 0}
                                                 </span>
                                                 {isAlreadyAdded && (
-                                                    <span className="inline-block mt-1 text-[9px] font-black uppercase text-amber-700 bg-amber-50 border border-amber-200 px-1 py-0.2 rounded">
+                                                    <span className="inline-block mt-1 text-[9px] font-black uppercase text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                                                         On Case
                                                     </span>
                                                 )}
