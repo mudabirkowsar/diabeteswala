@@ -290,7 +290,6 @@ export default function ClinicDoctorIpdAppointmentsPage() {
                                         <th className="py-3.5 px-5">Ward &amp; Bed Allocated</th>
                                         <th className="py-3.5 px-5">Patient Dossier</th>
                                         <th className="py-3.5 px-5">Stay Window &amp; Duration</th>
-                                        <th className="py-3.5 px-5">Tariff &amp; Billing</th>
                                         <th className="py-3.5 px-5">Status</th>
                                         <th className="py-3.5 px-5 text-right">Dossier</th>
                                     </tr>
@@ -357,24 +356,6 @@ export default function ClinicDoctorIpdAppointmentsPage() {
                                                         </div>
                                                         <span className="text-[10px] text-purple-700 font-bold block font-mono">
                                                             Stay: {item.stayDuration || 1} Day(s) Booked
-                                                        </span>
-                                                    </div>
-                                                </td>
-
-                                                {/* Billing */}
-                                                <td className="py-4 px-5">
-                                                    <div>
-                                                        <span className="font-mono font-black text-slate-900 text-xs">
-                                                            ₹{item.totalAmount || 0}
-                                                        </span>
-                                                        <span
-                                                            className={`block text-[10px] font-bold ${
-                                                                (item.paymentStatus || '').toLowerCase() === 'paid'
-                                                                    ? 'text-emerald-600'
-                                                                    : 'text-amber-600'
-                                                            }`}
-                                                        >
-                                                            {item.paymentStatus || 'Pending'}
                                                         </span>
                                                     </div>
                                                 </td>

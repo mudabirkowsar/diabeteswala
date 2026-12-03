@@ -24,8 +24,7 @@ import {
     X,
     RefreshCw,
     LogOut,
-    Check,
-    FileCheck
+    Check
 } from 'lucide-react';
 import ClinicDoctorAPI from '../../../../../../services/ClinicDoctorAPI';
 import AddVitals from '../components/AddVitals';
@@ -131,7 +130,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
             isOpen: true,
             type,
             action,
-            text: action === 'Accept' && type === 'transfer' ? 'Taking over inpatient care' : ''
+            text: action === 'Accept' && type === 'transfer' ? 'Taking over inpatient care as primary attending doctor' : ''
         });
     };
 
@@ -153,9 +152,32 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                         : { action: 'Reject', reason: text.trim() };
                 const res = await ClinicDoctorAPI.respondToIpdCaseTransfer(id, payload);
                 if (res && res.success) {
-                    toast.success(res.message || `Transfer ${action.toLowerCase()}ed successfully`);
+                    toast.success(
+                        res.message ||
+                        (action === 'Accept'
+                            ? 'Transfer accepted! You are now the primary attending doctor.'
+                            : 'Transfer request declined.')
+                    );
                     setRespondModal({ isOpen: false, type: 'transfer', action: 'Accept', text: '' });
-                    fetchCaseDetails();
+
+                    if (action === 'Accept') {
+                        setCaseData((prev) => {
+                            if (!prev) return prev;
+                            return {
+                                ...prev,
+                                doctorPermissions: {
+                                    ...prev.doctorPermissions,
+                                    isPrimaryDoctor: true,
+                                    isPendingHandoverTarget: false,
+                                    isBedsideSpecialist: false,
+                                    canRespondToAssignment: false,
+                                    bedsideRequestStatus: null
+                                }
+                            };
+                        });
+                    }
+
+                    await fetchCaseDetails();
                 } else {
                     toast.error(res?.message || 'Failed to respond to transfer');
                 }
@@ -168,7 +190,21 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                 if (res && res.success) {
                     toast.success(res.message || `Bedside request ${action.toLowerCase()}ed`);
                     setRespondModal({ isOpen: false, type: 'bedside', action: 'Accept', text: '' });
-                    fetchCaseDetails();
+
+                    if (action === 'Accept') {
+                        setCaseData((prev) => {
+                            if (!prev) return prev;
+                            return {
+                                ...prev,
+                                doctorPermissions: {
+                                    ...prev.doctorPermissions,
+                                    bedsideRequestStatus: 'Accepted'
+                                }
+                            };
+                        });
+                    }
+
+                    await fetchCaseDetails();
                 } else {
                     toast.error(res?.message || 'Failed to respond to bedside request');
                 }
@@ -281,19 +317,31 @@ export default function ClinicDoctorIpdCaseDetailPage() {
     }
 
     const permissions = caseData.doctorPermissions || {};
-    const isBedsideDoctor = Boolean(permissions.isBedsideSpecialist);
+    const isPendingHandoverTarget = Boolean(permissions.isPendingHandoverTarget);
+
+    const isPrimaryDoctor = Boolean(
+        !isPendingHandoverTarget &&
+        (permissions.isPrimaryDoctor || !permissions.isBedsideSpecialist)
+    );
+
+    const isBedsideDoctor = Boolean(
+        !isPrimaryDoctor &&
+        !isPendingHandoverTarget &&
+        permissions.isBedsideSpecialist
+    );
+
     const isPendingBedside = Boolean(
         isBedsideDoctor && permissions.bedsideRequestStatus === 'Pending'
     );
+
     const isBedsideCompleted = Boolean(
         isBedsideDoctor &&
         (permissions.bedsideRequestStatus === 'Completed' || permissions.hasSubmittedOpinion)
     );
+
     const isAcceptedBedside = Boolean(
         isBedsideDoctor && !isPendingBedside && !isBedsideCompleted
     );
-    const isPendingHandoverTarget = Boolean(permissions.isPendingHandoverTarget);
-    const isPrimaryDoctor = !isBedsideDoctor;
 
     const patient = caseData.resolvedPatient || caseData.patient || {};
     const patientName = patient.patientName || patient.name || 'Inpatient Admission';
@@ -376,7 +424,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                 </strong>
                                 <span className="text-[11px] text-amber-800 font-medium">
                                     {isPendingHandoverTarget
-                                        ? 'You have been requested to take over as primary attending doctor for this inpatient stay.'
+                                        ? 'You have been requested to take over full attending responsibilities for this inpatient case. Accepting makes you the primary doctor.'
                                         : 'The primary doctor has requested your bedside second opinion on this case.'}
                                 </span>
                             </div>
@@ -392,7 +440,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition cursor-pointer shadow-xs disabled:opacity-50"
                             >
                                 <Check size={14} />
-                                <span>Accept Request</span>
+                                <span>{isPendingHandoverTarget ? 'Accept & Take Over Case' : 'Accept Request'}</span>
                             </button>
                             <button
                                 type="button"
@@ -411,7 +459,13 @@ export default function ClinicDoctorIpdCaseDetailPage() {
 
                 <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
                     <div className="flex flex-wrap items-center gap-2.5">
-                        {isBedsideDoctor ? (
+                        {isPendingHandoverTarget && (
+                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                <Clock3 size={14} /> Case Transfer Pending Your Acceptance (Click &apos;Accept &amp; Take Over Case&apos; above)
+                            </span>
+                        )}
+
+                        {isBedsideDoctor && (
                             <>
                                 {isPendingBedside && (
                                     <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
@@ -466,7 +520,9 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                     </div>
                                 )}
                             </>
-                        ) : (
+                        )}
+
+                        {isPrimaryDoctor && (
                             <>
                                 {canStartCare && (
                                     <button
@@ -571,6 +627,11 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 border border-purple-300 px-2.5 py-0.5 rounded-lg shadow-2xs">
                                     <BedDouble size={11} className="text-purple-600" /> Inpatient Admission
                                 </span>
+                                {isPrimaryDoctor && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-900 border border-purple-300 px-2 py-0.5 rounded-lg">
+                                        Lead Attending Doctor
+                                    </span>
+                                )}
                                 {isBedsideDoctor && (
                                     <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-300 px-2 py-0.5 rounded-lg">
                                         <Stethoscope size={11} /> Bedside Specialist
@@ -1010,6 +1071,45 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                         </div>
                     )}
                 </div>
+
+                <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-3 bg-purple-50 text-purple-600 rounded-2xl border border-purple-100">
+                            <CreditCard size={20} />
+                        </div>
+                        <div>
+                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+                                Inpatient Billing Settlement
+                            </span>
+                            <div className="flex items-baseline gap-2 mt-0.5">
+                                <span className="text-xl font-black font-mono text-slate-900">
+                                    ₹{billing.totalAmount ?? caseData.totalAmount ?? 0}
+                                </span>
+                                <span
+                                    className={`text-xs font-bold px-2 py-0.5 rounded-full border ${(billing.paymentStatus || caseData.paymentStatus) === 'Paid'
+                                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                            : 'text-amber-700 bg-amber-50 border-amber-200'
+                                        }`}
+                                >
+                                    {billing.paymentStatus || caseData.paymentStatus || 'Pending'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs font-mono text-slate-500">
+                        {(billing.bedOrVisitCharges ?? 0) > 0 && (
+                            <div>
+                                Ward Tariff: <strong className="text-slate-800">₹{billing.bedOrVisitCharges}</strong>
+                            </div>
+                        )}
+                        {(billing.baseDoctorFee ?? 0) > 0 && (
+                            <div>
+                                Rounds Fee: <strong className="text-slate-800">₹{billing.baseDoctorFee}</strong>
+                            </div>
+                        )}
+                    </div>
+                </div>
             </div>
 
             {isBedsideCompleteModalOpen && (
@@ -1248,7 +1348,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                 </div>
             )}
 
-            {(!isBedsideDoctor || isAcceptedBedside) && (
+            {((!isBedsideDoctor && !isPendingHandoverTarget) || isAcceptedBedside) && (
                 <>
                     <AddVitals
                         isOpen={isVitalsModalOpen}
@@ -1304,7 +1404,7 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                             {(respondModal.action === 'Reject' || respondModal.type === 'transfer') && (
                                 <div>
                                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                                        {respondModal.action === 'Reject' ? 'Rejection Reason *' : 'Handover Notes (Optional)'}
+                                        {respondModal.action === 'Reject' ? 'Rejection Reason *' : 'Handover Acceptance Notes (Optional)'}
                                     </label>
                                     <textarea
                                         rows={3}
@@ -1337,8 +1437,8 @@ export default function ClinicDoctorIpdCaseDetailPage() {
                                     type="submit"
                                     disabled={actionLoading}
                                     className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-white disabled:opacity-50 cursor-pointer ${respondModal.action === 'Accept'
-                                        ? 'bg-emerald-600 hover:bg-emerald-700'
-                                        : 'bg-rose-600 hover:bg-rose-700'
+                                            ? 'bg-emerald-600 hover:bg-emerald-700'
+                                            : 'bg-rose-600 hover:bg-rose-700'
                                         }`}
                                 >
                                     {actionLoading && <RefreshCw size={13} className="animate-spin" />}
