@@ -36,7 +36,7 @@ export default function ClinicSidebar({ sidebarOpen }) {
         { name: "Emergency Appointments", route: "/vendors/clinicdoctor/dashboard/emergencyappointments", icon: FaAmbulance },
         { name: "OPD Appointments", route: "/vendors/clinicdoctor/dashboard/OPDAppointments", icon: FaUniversity },
         { name: "IPD Appointments", route: "/vendors/clinicdoctor/dashboard/IPDAppointments", icon: FaClock },
-        // { name: "OPD Availability", route: "/vendors/clinicdoctor/dashboard/opdavailability", icon: FaUniversity },
+        { name: "Bedside Appointments", route: "/vendors/clinicdoctor/dashboard/bedsideappointments", icon: FaUniversity },
         { name: "Manage Leave", route: "/vendors/clinicdoctor/dashboard/manageleave", icon: FaTrophy },
         // { name: "Services", route: "/vendors/clinicdoctor/dashboard/services", icon: FaHandHoldingMedical },
         { name: "View Slots", route: "/vendors/clinicdoctor/dashboard/viewslots", icon: FaFileMedical },

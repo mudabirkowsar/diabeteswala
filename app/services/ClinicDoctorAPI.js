@@ -358,6 +358,15 @@ const ClinicDoctorAPI = {
         return response.data;
     },
 
+    // Get all Bedside / Secondary Doctor appointments across OPD, IPD, and Emergency for the logged-in doctor
+    // params: { category: 'OPD' | 'IPD' | 'EMERGENCY', bedsideStatus: 'Pending' | 'Accepted' | 'In-Progress' | 'Completed' | 'Rejected', status: 'active' | 'history', date: 'YYYY-MM-DD' | 'today' | 'all', search: '...', page: 1, limit: 20 }
+    getClinicDoctorBedsideAppointments: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/doctor-panel/bedside/appointments', {
+            params,
+        });
+        return response.data;
+    },
+
 
 
 
