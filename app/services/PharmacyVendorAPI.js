@@ -49,6 +49,13 @@ const PharmacyVendorAPI = {
         return response.data;
     },
 
+    // Check whether the logged-in pharmacy is a Standalone Pharmacy or Clinic-attached Pharmacy
+    // Used by frontend to configure dashboard tabs (e.g. showDriversTab, showDoctorReferralsTab)
+    getPharmacyAccountType: async () => {
+        const response = await authApi.get('/provider/pharmacy/profile/account-type');
+        return response.data;
+    },
+
      // --- Get Pharmacy Dashboard Real-Time Metrics & Counters ---
     getPharmacyDashboardStats: async () => {
         const response = await authApi.get('/provider/pharmacy/orders/dashboard-stats');

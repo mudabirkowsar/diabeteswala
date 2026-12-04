@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -19,9 +19,13 @@ import {
 } from "react-icons/fa";
 import Image from "next/image";
 
+// Adjust this import path according to your project's folder structure
+import PharmacyVendorApi from "../../../../../services/PharmacyVendorAPI";
+
 export default function ClinicSidebar({ sidebarOpen }) {
     const pathname = usePathname();
     const [isHovering, setIsHovering] = useState(false);
+    const [isClinicPharmacy, setIsClinicPharmacy] = useState(false);
 
     // Color Theme Token matching #3D3F96
     const themeColor = "#3D3F96";
@@ -31,11 +35,36 @@ export default function ClinicSidebar({ sidebarOpen }) {
     const rowActive = "bg-[#3D3F96]/[0.08] text-[#3D3F96] font-bold shadow-sm";
     const rowInactive = "text-gray-600 hover:bg-gray-50 hover:text-gray-950";
 
+    // Fetch pharmacy account type on component mount
+    useEffect(() => {
+        const fetchAccountType = async () => {
+            try {
+                const response = await PharmacyVendorApi.getPharmacyAccountType();
+                if (response?.success && response?.data) {
+                    setIsClinicPharmacy(
+                        Boolean(
+                            response.data.isClinicPharmacy ??
+                            response.data.dashboardConfig?.showDoctorReferralsTab
+                        )
+                    );
+                }
+            } catch (error) {
+                console.error("Failed to fetch pharmacy account type:", error);
+            }
+        };
+
+        fetchAccountType();
+    }, []);
+
     // Menu list exactly as shown in your screen layout
     const menuItems = [
         { name: "Dashboard", route: "/vendors/pharmacy/dashboard", icon: FaTachometerAlt },
         // { name: "Revenue", route: "/vendors/clinic/dashboard/revenue", icon: FaRupeeSign },
         { name: "Manage Orders", route: "/vendors/pharmacy/dashboard/manageorders", icon: FaFirstOrder },
+        // Shown only if isClinicPharmacy is true
+        ...(isClinicPharmacy
+            ? [{ name: "Manage In-House Orders", route: "/vendors/pharmacy/dashboard/manageinhouseorders", icon: FaUserMd }]
+            : []),
         { name: "Manage Medicine", route: "/vendors/pharmacy/dashboard/managemedicine", icon: FaPills },
         { name: "Manage Drivers", route: "/vendors/pharmacy/dashboard/managedrivers", icon: FaUserMd },
         // { name: "Achievements", route: "/vendors/clinic/dashboard/achievements", icon: FaTrophy },
