@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 
 import ClinicAPI from '../../../../../../services/ClinicAPI';
+import Report from '../components/Report';
 
 // --- BASE MEDIA HELPER ---
 const BASE_SERVER_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://192.168.1.3:5002";
@@ -61,6 +62,9 @@ export default function AppointmentDetailPage() {
   const [dossier, setDossier] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // --- Report PDF Modal State ---
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   // --- Doctor Assignment / Reassignment Modal State ---
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
@@ -360,6 +364,18 @@ export default function AppointmentDetailPage() {
         </button>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          {/* GENERATE PDF REPORT BUTTON */}
+          {dossier && (
+            <button
+              type="button"
+              onClick={() => setIsReportModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#3d3f96] hover:bg-[#2e3077] text-white font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-sm shadow-indigo-900/20"
+            >
+              <FileText size={16} />
+              <span>Generate PDF Report</span>
+            </button>
+          )}
+
           {/* IPD SETTLEMENT & DISCHARGE TRIGGER BUTTON */}
           {isReadyForSettlement && (
             <button
@@ -377,10 +393,11 @@ export default function AppointmentDetailPage() {
             <button
               type="button"
               onClick={() => handleOpenAssignModal(hasAssignedDoctor)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-sm ${hasAssignedDoctor
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-sm ${
+                hasAssignedDoctor
                   ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
                   : 'bg-[#3d3f96] hover:bg-[#2b2d75] text-white shadow-indigo-950/20'
-                }`}
+              }`}
             >
               {hasAssignedDoctor ? (
                 <>
@@ -398,9 +415,9 @@ export default function AppointmentDetailPage() {
 
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => setIsReportModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-2xs hover:shadow-xs"
-            title="Print Medical File"
+            title="Print Medical Report"
           >
             <Printer size={16} />
             <span className="hidden sm:inline">Print File</span>
@@ -429,10 +446,13 @@ export default function AppointmentDetailPage() {
 
           {dossier && (
             <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-              <span className={`text-[11px] font-black uppercase px-3 py-1.5 rounded-xl border ${dossier.status === 'Completed'
-                  ? 'bg-slate-100 text-slate-700 border-slate-200'
-                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                }`}>
+              <span
+                className={`text-[11px] font-black uppercase px-3 py-1.5 rounded-xl border ${
+                  dossier.status === 'Completed'
+                    ? 'bg-slate-100 text-slate-700 border-slate-200'
+                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}
+              >
                 {dossier.status || "Confirmed"}
               </span>
               <span className="text-[11px] font-black uppercase px-3 py-1.5 rounded-xl bg-indigo-50 text-[#3d3f96] border border-indigo-100">
@@ -838,7 +858,7 @@ export default function AppointmentDetailPage() {
               )}
             </div>
 
-            {/* Bottom Back & Discharge Action Buttons */}
+            {/* Bottom Back, Generate Report & Discharge Action Buttons */}
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 print:hidden">
               <button
                 type="button"
@@ -848,21 +868,42 @@ export default function AppointmentDetailPage() {
                 Return to Facility Admissions
               </button>
 
-              {isReadyForSettlement && (
+              <div className="flex items-center gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
-                  onClick={handleOpenSettlementModal}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-md shadow-emerald-700/20 flex items-center justify-center gap-2"
+                  onClick={() => setIsReportModalOpen(true)}
+                  className="w-full sm:w-auto px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-wider bg-[#3d3f96] hover:bg-[#2b2d75] text-white transition-all cursor-pointer shadow-md shadow-indigo-950/20 flex items-center justify-center gap-2"
                 >
-                  <LogOut size={15} />
-                  <span>Settle Bill &amp; Discharge Patient</span>
+                  <FileText size={15} />
+                  <span>Generate Report (PDF)</span>
                 </button>
-              )}
+
+                {isReadyForSettlement && (
+                  <button
+                    type="button"
+                    onClick={handleOpenSettlementModal}
+                    className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-md shadow-emerald-700/20 flex items-center justify-center gap-2"
+                  >
+                    <LogOut size={15} />
+                    <span>Settle Bill &amp; Discharge Patient</span>
+                  </button>
+                )}
+              </div>
             </div>
 
           </div>
         )}
       </div>
+
+      {/* ========================================================================= */}
+      {/* --- CLINICAL DOSSIER PDF REPORT COMPONENT ---                             */}
+      {/* ========================================================================= */}
+      <Report
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        dossier={dossier}
+        pendingSettlementInfo={pendingSettlementInfo}
+      />
 
       {/* ========================================================================= */}
       {/* --- IPD FINAL SETTLEMENT & DISCHARGE MODAL (STEP 2) ---                   */}
@@ -1173,7 +1214,7 @@ export default function AppointmentDetailPage() {
             <div className="flex items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => setIsReportModalOpen(true)}
                 className="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-all"
               >
                 <Printer size={14} />
@@ -1276,10 +1317,11 @@ export default function AppointmentDetailPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedSpeciality('ALL')}
-                      className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${selectedSpeciality === 'ALL'
+                      className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${
+                        selectedSpeciality === 'ALL'
                           ? 'bg-[#3d3f96] text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
+                      }`}
                     >
                       All Specialities
                     </button>
@@ -1288,10 +1330,11 @@ export default function AppointmentDetailPage() {
                         key={spec}
                         type="button"
                         onClick={() => setSelectedSpeciality(spec)}
-                        className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${selectedSpeciality === spec
+                        className={`px-3 py-1 rounded-xl font-black text-[11px] whitespace-nowrap cursor-pointer transition-all ${
+                          selectedSpeciality === spec
                             ? 'bg-[#3d3f96] text-white'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                          }`}
+                        }`}
                       >
                         {spec}
                       </button>
@@ -1331,12 +1374,13 @@ export default function AppointmentDetailPage() {
                           onClick={() => {
                             if (!isCurrentlyAssigned) setChosenDoctor(doc);
                           }}
-                          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${isCurrentlyAssigned
+                          className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                            isCurrentlyAssigned
                               ? 'bg-slate-100/60 border-slate-200 opacity-60 cursor-not-allowed'
                               : isSelected
-                                ? 'bg-indigo-50/80 border-[#3d3f96] ring-2 ring-indigo-200 shadow-xs'
-                                : 'bg-white hover:bg-slate-50 border-slate-200/80'
-                            }`}
+                              ? 'bg-indigo-50/80 border-[#3d3f96] ring-2 ring-indigo-200 shadow-xs'
+                              : 'bg-white hover:bg-slate-50 border-slate-200/80'
+                          }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
