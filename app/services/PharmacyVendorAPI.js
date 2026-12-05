@@ -56,7 +56,7 @@ const PharmacyVendorAPI = {
         return response.data;
     },
 
-     // --- Get Pharmacy Dashboard Real-Time Metrics & Counters ---
+    // --- Get Pharmacy Dashboard Real-Time Metrics & Counters ---
     getPharmacyDashboardStats: async () => {
         const response = await authApi.get('/provider/pharmacy/orders/dashboard-stats');
         return response.data;
@@ -433,6 +433,92 @@ const PharmacyVendorAPI = {
         //   limit: 20 
         // }
         const response = await authApi.get('/provider/pharmacy/orders/cancelled-and-returned', { params });
+        return response.data;
+    },
+
+
+
+
+
+
+
+
+
+    
+
+    // 1. Get all medicine referrals sent by clinic doctors to this Clinic Pharmacy
+    // params: { status: 'Sent' | 'Dispensed', search: '...', page: 1, limit: 20 }
+    getClinicPharmacyDoctorReferrals: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/pharmacy/doctor-referrals', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 2. Get full details of a single doctor-referred pharmacy request (includes tick/untick status, medicineNote & payment)
+    // appointmentId: MongoDB _id or custom bookingId (e.g., 'DI-ORD-742794')
+    getClinicPharmacyDoctorReferralDetails: async (appointmentId) => {
+        const response = await authApi.get(`/api/clinic/pharmacy/doctor-referrals/${appointmentId}`);
+        return response.data;
+    },
+
+    // 3. Get master medicines catalog enriched with live Clinic Pharmacy inventory stock, batch, expiry & prices
+    // params: { search: 'Acivir', page: 1, limit: 50, all: 'false' }
+    getClinicPharmacyMedicinesCatalog: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/pharmacy/medicines-catalog', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 4. Accept or Reject incoming doctor-referred pharmacy request
+    // payload: { action: 'Accept', notes?: '...' } OR { action: 'Reject', rejectionReason: '...' }
+    respondToPharmacyDoctorReferral: async (appointmentId, payload) => {
+        const response = await authApi.patch(
+            `/api/clinic/pharmacy/doctor-referrals/${appointmentId}/respond`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 5. Add/Update medicines, tick/untick availability (isTicked), medicineNote & payment details (paymentMode: 'Online'|'Offline')
+    // Supports JSON payload or FormData (if uploading invoice files via 'clinicalReports')
+    // payload: { medicines: [{ _id, medicineId, name, unitPrice, quantity, isTicked, medicineNote }], medicineNote, paymentMode, paymentNotemessage, paymentStatus, notes, status }
+    savePharmacyMedicinesAndPayment: async (appointmentId, payload) => {
+        const isFormData = payload instanceof FormData;
+        const response = await authApi.post(
+            `/api/clinic/pharmacy/doctor-referrals/${appointmentId}/medicines`,
+            payload,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
+
+    // 6. Tick / Untick single medicine availability + set medicineNote (recalculates totalPharmacyAmount automatically)
+    // medicineEntryId: Subdocument _id or Master medicineId
+    // payload: { isTicked: boolean, medicineNote?: '...', overallMedicineNote?: '...', unitPrice?: number }
+    toggleMedicineAvailability: async (appointmentId, medicineEntryId, payload = {}) => {
+        const response = await authApi.patch(
+            `/api/clinic/pharmacy/doctor-referrals/${appointmentId}/medicines/${medicineEntryId}/availability`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 7. Update pharmacy status ('Sent', 'Dispensed', 'Cancelled') & optionally upload bill/invoice files
+    // Supports JSON payload or FormData (if attaching up to 10 'clinicalReports' files)
+    // payload: { status: 'Dispensed', notes: '...' } OR FormData
+    updatePharmacyReferralStatus: async (appointmentId, payload) => {
+        const isFormData = payload instanceof FormData;
+        const response = await authApi.patch(
+            `/api/clinic/pharmacy/doctor-referrals/${appointmentId}/status`,
+            payload,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
         return response.data;
     },
 
