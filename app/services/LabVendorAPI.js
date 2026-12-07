@@ -481,6 +481,11 @@ const LabVendorAPI = {
 
 
 
+
+
+
+
+
     // lab by doctor 
     // 1. Get all lab test/package requests referred by clinic doctors to the Clinic Lab
     // params: { priority: 'Routine' | 'Urgent' | 'Emergency', status: 'Sent' | 'Sample Collected' | 'Report-Ready', search: '...', page: 1, limit: 20 }
@@ -497,7 +502,75 @@ const LabVendorAPI = {
         const response = await authApi.get(`/api/clinic/lab/doctor-referrals/${appointmentId}`);
         return response.data;
     },
+    // 3. Get Clinic Lab tests & packages catalog (Clinic Lab inventory + Master DB catalog with pricing)
+    // params: { search: 'HbA1c', category: 'Pathology' }
+    getClinicLabTestsCatalog: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/lab-panel/tests-catalog', {
+            params,
+        });
+        return response.data;
+    },
 
+    // 4. Accept or Reject doctor-referred lab appointment request
+    // payload: { action: 'Accept', notes?: '...' } OR { action: 'Reject', rejectionReason: '...' }
+    respondToClinicLabReferral: async (appointmentId, payload) => {
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/respond`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 5. Mark sample collected for an accepted lab referral (sets status: 'Sample-Collected' & records sampleCollectedAt)
+    // payload: { isSampleCollected: true, notes?: 'Fasting blood sample collected at 9:15 AM' }
+    markClinicLabSampleCollected: async (appointmentId, payload = { isSampleCollected: true }) => {
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/sample-collected`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 6. Add/Update performed tests, prices, tick/untick availability (isTicked), testNote & payment info (paymentMode: 'Online'|'Offline')
+    // Supports JSON payload or FormData (if attaching up to 10 'clinicalReports' files)
+    // payload: { tests: [{ testId, packageId, name, price, isTicked, testNote, instructions }], testNote, paymentMode, paymentNotemessage, paymentStatus, notes, priority, status }
+    addOrUpdateClinicLabTests: async (appointmentId, payload) => {
+        const isFormData = payload instanceof FormData;
+        const response = await authApi.post(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/tests`,
+            payload,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
+
+    // 7. Tick / Untick single test availability (recalculates totalLabAmount from only ticked tests)
+    // testEntryId: Subdocument _id, testId, or packageId
+    // payload: { isTicked: boolean, testNote?: '...', overallTestNote?: '...', price?: number }
+    toggleClinicLabTestAvailability: async (appointmentId, testEntryId, payload = {}) => {
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/tests/${testEntryId}/availability`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 8. Update lab referral status ('Sent', 'Sample-Collected', 'Report-Ready', 'Cancelled') & upload diagnostic report files
+    // Supports JSON payload or FormData (if uploading report PDF/images via 'clinicalReports')
+    // payload: { status: 'Report-Ready', notes: '...' } OR FormData
+    updateClinicLabStatusAndReports: async (appointmentId, payload) => {
+        const isFormData = payload instanceof FormData;
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/status`,
+            payload,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
 
 
 
