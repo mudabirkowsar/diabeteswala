@@ -572,6 +572,86 @@ const LabVendorAPI = {
         return response.data;
     },
 
+    // 5. Sample Collection Action: Immediate collection or Schedule Later (clinicVisit vs homeCollection with home & rapid charges)
+    // payload: { collectionMode: 'Scheduled-Later' | 'Sample-Collected', collectionType: 'clinicVisit' | 'homeCollection', scheduledDate: 'YYYY-MM-DD', scheduledTime: '09:00 AM - 10:00 AM', sampleAtHomeCharge: 150, rapidReportCharge: 100, isRapidReport: true, collectionAddress?: {...}, phlebotomistId?: '...', notes?: '...' }
+    scheduleClinicLabCollection: async (appointmentId, payload) => {
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/schedule-collection`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 6. Get all active Phlebotomists registered under this Clinic Lab for home collection dispatch
+    // params: { status: 'Available' | 'Busy' | 'Offline', search: '...' }
+    getClinicLabPhlebotomists: async (params = {}) => {
+        const response = await authApi.get('/api/clinic/lab-panel/phlebotomists', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 7. Assign / Reassign Phlebotomist & update home collection transit tracking status
+    // payload: { phlebotomistId: '...', trackingStatus?: 'Assigned' | 'On-The-Way' | 'Arrived' | 'Sample-Collected', otp?: '4821' }
+    assignClinicLabPhlebotomist: async (appointmentId, payload) => {
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/assign-phlebotomist`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 8. Mark sample collected (sets status: 'Sample-Collected', records sampleCollectedAt, and preserves home & rapid charges)
+    // payload: { isSampleCollected: true, notes?: 'Fasting blood sample collected' }
+    markClinicLabSampleCollected: async (appointmentId, payload = { isSampleCollected: true }) => {
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/sample-collected`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 9. Add/Update performed tests, tick/untick availability, sampleAtHomeCharge, rapidReportCharge & payment info
+    // Supports JSON payload or FormData (if attaching up to 10 'clinicalReports' files)
+    // payload: { tests: [{ testId, packageId, name, price, isTicked, testNote, instructions }], collectionType, sampleAtHomeCharge, rapidReportCharge, isRapidReport, testNote, paymentMode, paymentNotemessage, paymentStatus, notes, priority, status }
+    addOrUpdateClinicLabTests: async (appointmentId, payload) => {
+        const isFormData = payload instanceof FormData;
+        const response = await authApi.post(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/tests`,
+            payload,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
+
+    // 10. Tick / Untick single test availability (recalculates testsAmount & totalLabAmount including home/rapid surcharges)
+    // testEntryId: Subdocument _id, testId, or packageId
+    // payload: { isTicked: boolean, testNote?: '...', overallTestNote?: '...', price?: number }
+    toggleClinicLabTestAvailability: async (appointmentId, testEntryId, payload = {}) => {
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/tests/${testEntryId}/availability`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 11. Update lab referral status ('Sent', 'Scheduled', 'Sample-Collected', 'Report-Ready', 'Cancelled') & upload diagnostic reports
+    // Supports JSON payload or FormData (if uploading report PDF/images via 'clinicalReports')
+    // payload: { status: 'Report-Ready', notes: '...' } OR FormData
+    updateClinicLabStatusAndReports: async (appointmentId, payload) => {
+        const isFormData = payload instanceof FormData;
+        const response = await authApi.patch(
+            `/api/clinic/lab-panel/doctor-referrals/${appointmentId}/status`,
+            payload,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
+
 
 
 
