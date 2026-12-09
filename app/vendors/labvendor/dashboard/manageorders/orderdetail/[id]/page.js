@@ -211,11 +211,11 @@ export default function OrderDetailPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 font-sans">
+    <main className="min-h-screen max-w-7xl bg-slate-50 font-sans">
       <Toaster position="top-right" />
 
       {/* --- TOP NAV BAR --- */}
-      <div className="max-w-6xl mx-auto mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="mx-auto mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.push("/vendors/labvendor/dashboard/manageorders")}
@@ -264,7 +264,7 @@ export default function OrderDetailPage() {
       </div>
 
       {/* --- MAIN GRID --- */}
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* ===================================================
             LEFT COLUMN: PATIENTS, TESTS & PHLEBOTOMIST
         =================================================== */}
