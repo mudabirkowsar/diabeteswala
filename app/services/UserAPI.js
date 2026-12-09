@@ -432,7 +432,7 @@ const UserAPI = {
         return response.data;
     },
 
-      // --- Get Highest Discount Medicines (Public / Paginated) ---
+    // --- Get Highest Discount Medicines (Public / Paginated) ---
     getHighestDiscountMedicines: async (params) => {
         // params (optional): { page: 1, limit: 20 }
         const response = await publicApi.get('/user/pharmacy/highest-discount-medicines', { params });
@@ -566,7 +566,7 @@ const UserAPI = {
         const response = await authApi.post('/user/pharmacy/cancel-order', data);
         return response.data;
     },
-      // --- 2. Request Order Return / Replacement (After Delivery) ---
+    // --- 2. Request Order Return / Replacement (After Delivery) ---
     requestPharmacyOrderReturn: async (orderId, formData) => {
         // orderId: MongoDB Document _id or Custom Tracking ID (e.g. "DW-MED-847291038")
         // formData: FormData object containing:
@@ -1154,7 +1154,7 @@ const UserAPI = {
 
 
     //lab checkout apis
-    
+
     // 1. Evaluate Bill & Checkout Summary (multi-patient multiplier, distance, coupons & subscription)
     // payload: { labId, collectionType, isRapid, couponCode, userLat, userLng, selectedPatients, address }
     checkoutLabSummary: async (payload) => {
@@ -1179,8 +1179,8 @@ const UserAPI = {
     // 4. Retry Failed / Cancelled Razorpay Payment (Regenerates order without duplicate bookings)
     // Accepts bookingId string ("ORD-543210876") or object { bookingId: "ORD-543210876" }
     retryLabPayment: async (bookingIdOrPayload) => {
-        const payload = typeof bookingIdOrPayload === 'string' 
-            ? { bookingId: bookingIdOrPayload } 
+        const payload = typeof bookingIdOrPayload === 'string'
+            ? { bookingId: bookingIdOrPayload }
             : bookingIdOrPayload;
         const response = await authApi.post('/user/labs/retry-payment', payload);
         return response.data;
@@ -1231,6 +1231,144 @@ const UserAPI = {
             ? { reason: reasonOrPayload }
             : reasonOrPayload;
         const response = await authApi.put(`/user/labs/cancel/${id}`, payload);
+        return response.data;
+    },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    // ==========================================
+    // LAB DISCOVERY & PROFILE
+    // ==========================================
+
+    // Discover & list nearest diagnostic labs based on GPS coords, city, or search keyword
+    // payload: { lat?: 30.7046, lng?: 76.7179, search?: 'Lal', city?: 'Mohali', state?: 'Punjab', country?: 'India' }
+    discoverNearestLabs: async (payload = {}) => {
+        const response = await publicApi.post('/user/labs/list', payload);
+        return response.data;
+    },
+
+    // Get complete profile, working hours, next available slot, and reviews of a lab by ID
+    // id: Laboratory MongoDB _id (e.g., '6a7ebef60687d3775aae0fde')
+    getLabProfileDetails: async (id) => {
+        const response = await publicApi.get(`/user/labs/details/${id}`);
+        return response.data;
+    },
+
+
+    // ==========================================
+    // PRESCRIPTION SCANNING & MANUAL SEARCH
+    // ==========================================
+
+    // 1. AI Prescription Scanner (Uploads image/PDF to extract doctor, date & tests via Gemini OCR)
+    // fileOrFormData: raw File object or FormData with 'prescriptionFile' key
+    scanLabPrescription: async (fileOrFormData) => {
+        let formData;
+        if (fileOrFormData instanceof FormData) {
+            formData = fileOrFormData;
+        } else {
+            formData = new FormData();
+            formData.append('prescriptionFile', fileOrFormData);
+        }
+
+        const response = await authApi.post('/user/labs/scan-rx', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    // 2. Search Master Diagnostic Tests database to manually add extra tests
+    // params: { query: 'lipid', page: 1, limit: 10 }
+    searchPrescriptionTests: async (params = {}) => {
+        const response = await authApi.get('/user/labs/prescription/search-tests', {
+            params,
+        });
+        return response.data;
+    },
+    // ==========================================
+    // PRESCRIPTION REQUEST WORKFLOW & BOOKING
+    // ==========================================
+
+    // 3. Create & submit lab prescription inquiry (Locks selected time slot, status: 'Pending Review')
+    // payload: { labId, appointmentDate, appointmentTime, collectionType, patientId, addressId, tests: [...], prescriptionImageUrl }
+    submitLabPrescriptionRequest: async (payload) => {
+        const response = await authApi.post('/user/labs/prescription-request', payload, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    // 4. Get list of all prescription requests submitted by the logged-in patient
+    getUserPrescriptionRequests: async () => {
+        const response = await authApi.get('/user/labs/prescription-request/list');
+        return response.data;
+    },
+
+    // 5. Poll / Get single prescription request details & lab-generated bill quotation
+    // requestId: e.g., 'HK-LREQ-549102' or MongoDB _id
+    getPrescriptionRequestDetails: async (requestId) => {
+        const response = await authApi.get(`/user/labs/prescription-request/details/${requestId}`);
+        return response.data;
+    },
+
+    // 6. Pay & Confirm prescription booking after lab generates quotation
+    // payload: { requestId: 'HK-LREQ-549102', paymentMethod: 'COD' | 'Online' }
+    payAndConfirmPrescriptionBooking: async (payload) => {
+        const response = await authApi.post('/user/labs/prescription-request/pay-confirm', payload);
+        return response.data;
+    },
+
+    // 7. Verify Razorpay payment signature for online prescription booking
+    // payload: { appointmentId, razorpayOrderId, razorpayPaymentId, razorpaySignature }
+    verifyPrescriptionPayment: async (payload) => {
+        const response = await authApi.post('/user/labs/prescription-request/verify-payment', payload);
+        return response.data;
+    },
+
+    // 8. Retry failed or cancelled online payment for a prescription booking
+    // Accepts bookingId string ("ORD-RX-E89F0A") or object { bookingId: "ORD-RX-E89F0A" }
+    retryPrescriptionPayment: async (bookingIdOrPayload) => {
+        const payload = typeof bookingIdOrPayload === 'string'
+            ? { bookingId: bookingIdOrPayload }
+            : bookingIdOrPayload;
+        const response = await authApi.post('/user/labs/retry-payment', payload);
+        return response.data;
+    },
+
+    // 9. Cancel prescription request before quotation or during review (Instantly releases held time slot)
+    // requestId: e.g., 'HK-LREQ-549102' or MongoDB _id
+    // reasonOrPayload: string reason e.g. 'Found nearer lab' or { reason: '...' }
+    cancelPrescriptionRequest: async (requestId, reasonOrPayload) => {
+        const payload = typeof reasonOrPayload === 'string'
+            ? { reason: reasonOrPayload }
+            : reasonOrPayload;
+        const response = await authApi.patch(`/user/labs/prescription-request/cancel/${requestId}`, payload);
         return response.data;
     },
 

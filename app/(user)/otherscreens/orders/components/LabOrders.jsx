@@ -20,7 +20,8 @@ import {
     User,
     Users,
     ShieldCheck,
-    Phone
+    Phone,
+    CreditCard
 } from 'lucide-react';
 
 // API Service & Notification Context
@@ -138,6 +139,38 @@ export default function LabOrders() {
 
     return (
         <div className="space-y-6 text-left select-none max-w-[1200px] mx-auto py-4 px-3 sm:px-6">
+
+            {/* --- PRESCRIPTION / LAB TEST ORDERS FAST-TRACK NAVIGATION BANNER --- */}
+            <div className="bg-gradient-to-r from-indigo-50 via-white to-purple-50 rounded-3xl p-5 border border-indigo-100/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-[#3d3f96] text-white flex items-center justify-center shadow-md shadow-indigo-100 shrink-0">
+                        <FileText size={22} />
+                    </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h2 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
+                                Uploaded Prescriptions &amp; Lab Quotes (Rx)
+                            </h2>
+                            <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-indigo-100 text-[#3d3f96]">
+                                Quotes &amp; Pay
+                            </span>
+                        </div>
+                        <p className="text-xs text-slate-500 font-medium mt-0.5">
+                            Review lab estimates, confirm diagnostic tests, and complete payment for your uploaded doctor prescriptions.
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => router.push('/otherscreens/orders/labprescriptionorders')}
+                    className="inline-flex items-center justify-center gap-2 bg-[#3d3f96] hover:bg-[#2e3077] text-white px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all shadow-md shadow-indigo-950/10 cursor-pointer self-start sm:self-auto shrink-0 active:scale-95"
+                >
+                    <CreditCard size={14} />
+                    <span>View Lab Rx &amp; Pay</span>
+                    <ArrowRight size={14} />
+                </button>
+            </div>
 
             {/* --- TOP HEADER & TABS --- */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-100">

@@ -622,8 +622,8 @@ export default function SinglePageUploadPrescription() {
                       type="button"
                       onClick={() => setDurationType(mode)}
                       className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${durationType === mode
-                          ? 'bg-[#3d3f96] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-[#3d3f96] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
                       {mode}
@@ -786,8 +786,8 @@ export default function SinglePageUploadPrescription() {
                         key={addr._id}
                         onClick={() => setSelectedAddressId(addr._id)}
                         className={`p-4 rounded-2xl border transition cursor-pointer flex items-start justify-between gap-3 ${isSelected
-                            ? 'border-[#3d3f96] bg-indigo-50/30 ring-2 ring-[#3d3f96]/20'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                          ? 'border-[#3d3f96] bg-indigo-50/30 ring-2 ring-[#3d3f96]/20'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
                           }`}
                       >
                         <div className="flex items-start gap-2.5">
@@ -841,8 +841,8 @@ export default function SinglePageUploadPrescription() {
                         key={store._id}
                         onClick={() => setSelectedPharmacyId(store._id)}
                         className={`p-4 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${isSelected
-                            ? 'border-[#3d3f96] bg-indigo-50/30 ring-2 ring-[#3d3f96]/20'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                          ? 'border-[#3d3f96] bg-indigo-50/30 ring-2 ring-[#3d3f96]/20'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
                           }`}
                       >
                         <div className="flex items-center gap-3">

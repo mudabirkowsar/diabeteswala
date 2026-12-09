@@ -17,7 +17,9 @@ import {
   Truck,
   RotateCcw,
   IndianRupee,
-  FileText
+  FileText,
+  FileSpreadsheet,
+  Sparkles
 } from "lucide-react";
 import { toast, Toaster } from "react-hot-toast";
 
@@ -165,7 +167,7 @@ export default function LabManageOrdersPage() {
       <Toaster position="top-right" />
 
       {/* --- TOP HEADER --- */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
             <FileText className="text-[#3d3f96]" /> Lab Booking Ingestion
@@ -175,7 +177,17 @@ export default function LabManageOrdersPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Quick Header Action to Manage Prescription Orders */}
+          <button
+            onClick={() => router.push("/vendors/labvendor/dashboard/manageprescriptionorders")}
+            className="px-4 py-2.5 bg-gradient-to-r from-[#3d3f96] to-indigo-700 hover:from-[#31337c] hover:to-indigo-800 text-white rounded-2xl transition-all cursor-pointer shadow-sm shadow-indigo-950/10 flex items-center gap-2 text-xs font-black active:scale-95"
+          >
+            <FileSpreadsheet size={15} />
+            <span>Manage Prescription Orders</span>
+            <ArrowRight size={13} />
+          </button>
+
           <button
             onClick={fetchOrders}
             className="p-2.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-2xl text-slate-600 transition-all cursor-pointer shadow-sm flex items-center gap-1.5 text-xs font-bold"
@@ -186,6 +198,7 @@ export default function LabManageOrdersPage() {
         </div>
       </div>
 
+
       {/* --- TAB SELECTORS --- */}
       <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl mb-6 overflow-x-auto w-full scrollbar-none">
         {tabs.map((tab) => (
@@ -195,11 +208,10 @@ export default function LabManageOrdersPage() {
               setActiveTab(tab.key);
               setPage(1);
             }}
-            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === tab.key
+            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === tab.key
                 ? "bg-white text-[#3d3f96] shadow-sm"
                 : "text-slate-500 hover:text-slate-800"
-            }`}
+              }`}
           >
             {tab.label}
           </button>
@@ -227,11 +239,10 @@ export default function LabManageOrdersPage() {
               setPriorityFilter(priorityFilter === "Rapid" ? "All" : "Rapid");
               setPage(1);
             }}
-            className={`px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border ${
-              priorityFilter === "Rapid"
+            className={`px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border ${priorityFilter === "Rapid"
                 ? "bg-amber-500 text-white border-amber-500 shadow-sm"
                 : "bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100"
-            }`}
+              }`}
           >
             <Zap size={14} className={priorityFilter === "Rapid" ? "fill-white" : "text-amber-500"} />
             <span>6-Hr Express / Rapid Only</span>
@@ -279,17 +290,16 @@ export default function LabManageOrdersPage() {
                         </span>
                       )}
                       <span
-                        className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${
-                          order.status === "Confirmed"
+                        className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${order.status === "Confirmed"
                             ? "bg-emerald-50 text-emerald-700 border-emerald-100"
                             : order.status === "Phlebotomist Assigned"
-                            ? "bg-blue-50 text-blue-700 border-blue-100"
-                            : order.status === "Sample Collected"
-                            ? "bg-purple-50 text-purple-700 border-purple-100"
-                            : order.status === "Cancelled" || order.status === "Rejected"
-                            ? "bg-rose-50 text-rose-700 border-rose-100"
-                            : "bg-slate-100 text-slate-700 border-slate-200"
-                        }`}
+                              ? "bg-blue-50 text-blue-700 border-blue-100"
+                              : order.status === "Sample Collected"
+                                ? "bg-purple-50 text-purple-700 border-purple-100"
+                                : order.status === "Cancelled" || order.status === "Rejected"
+                                  ? "bg-rose-50 text-rose-700 border-rose-100"
+                                  : "bg-slate-100 text-slate-700 border-slate-200"
+                          }`}
                       >
                         {order.status}
                       </span>
