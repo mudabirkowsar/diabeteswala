@@ -3,16 +3,16 @@
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { 
-  Microscope, 
-  Dna, 
-  FileUp, 
-  Droplet, 
-  Scan, 
-  ShieldCheck, 
-  Sparkles, 
-  ArrowUpRight, 
-  Clock 
+import {
+  Microscope,
+  Dna,
+  FileUp,
+  Droplet,
+  Scan,
+  ShieldCheck,
+  Sparkles,
+  ArrowUpRight,
+  Clock
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -88,7 +88,7 @@ export default function MainCategory() {
   return (
     <section className="py-12 bg-white select-none">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
-        
+
         {/* =========================================================================
             HEADER (KEPT 100% UNCHANGED AS REQUESTED)
             ========================================================================= */}
@@ -102,7 +102,7 @@ export default function MainCategory() {
               Top Diagnostic <span className="text-[#3D3F96]">Departments</span>
             </h2>
           </div>
-          
+
           <div className="flex items-center gap-4 text-xs font-semibold text-slate-500">
             <div className="flex items-center gap-1.5">
               <ShieldCheck size={16} className="text-emerald-600 shrink-0" />

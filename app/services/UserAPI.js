@@ -1277,6 +1277,15 @@ const UserAPI = {
         return response.data;
     },
 
+    // Unified Search & Browse for all Lab Tests and Packages (supports multi-word search, global vs lab inventory scope)
+    // params: { search: 'diab', type: 'All' | 'LabTest' | 'LabPackage', labId?: '...', mainCategory?: 'Pathology', category?: 'Diabetes', gender?: 'Both', page: 1, limit: 20 }
+    searchAllTestsAndPackages: async (params = {}) => {
+        const response = await publicApi.get('/user/labs/search-all', {
+            params,
+        });
+        return response.data;
+    },
+
 
     // ==========================================
     // PRESCRIPTION SCANNING & MANUAL SEARCH
