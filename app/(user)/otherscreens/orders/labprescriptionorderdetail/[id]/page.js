@@ -24,7 +24,13 @@ import {
     User,
     ShieldCheck,
     AlertTriangle,
-    FileText
+    FileText,
+    Download,
+    ExternalLink,
+    ChevronRight,
+    Users,
+    Zap,
+    CircleDot
 } from 'lucide-react';
 
 import UserAPI from '../../../../../services/UserAPI';
@@ -72,7 +78,7 @@ export default function LabPrescriptionOrderDetailPage() {
     const [cancelReason, setCancelReason] = useState("");
     const [cancelling, setCancelling] = useState(false);
 
-    // Fetch details
+    // Fetch Details
     const fetchDetails = useCallback(async (isRefresh = false) => {
         if (!requestId) return;
         if (isRefresh) setRefreshing(true);
@@ -82,7 +88,7 @@ export default function LabPrescriptionOrderDetailPage() {
             const response = await UserAPI.getPrescriptionRequestDetails(requestId);
             if (response && response.success) {
                 setRequest(response.data);
-                if (isRefresh) showNotification("Quotation ledger updated!", "success");
+                if (isRefresh) showNotification("Quotation record refreshed!", "success");
             } else {
                 showNotification(response?.message || "Failed to load prescription quotation.", "error");
             }
@@ -192,8 +198,9 @@ export default function LabPrescriptionOrderDetailPage() {
                         }
                     },
                     prefill: {
-                        name: request?.patientName || "Patient",
-                        contact: request?.address?.phone || ""
+                        name: request?.userId?.name || "Patient",
+                        contact: request?.address?.phone || request?.userId?.phone || "",
+                        email: request?.userId?.email || ""
                     },
                     theme: {
                         color: "#3d3f96"
@@ -216,57 +223,6 @@ export default function LabPrescriptionOrderDetailPage() {
         }
     };
 
-    // Retry Failed Online Payment
-    const handleRetryPayment = async () => {
-        if (!request?.bookingId) return;
-        setProcessingPayment(true);
-        try {
-            const isLoaded = await loadRazorpayScript();
-            if (!isLoaded) {
-                showNotification("Razorpay gateway not available.", "error");
-                setProcessingPayment(false);
-                return;
-            }
-
-            const res = await UserAPI.retryPrescriptionPayment({ bookingId: request.bookingId });
-
-            if (res && res.key_id && res.razorpayOrderId) {
-                const options = {
-                    key: res.key_id,
-                    amount: res.amount,
-                    currency: "INR",
-                    name: "Care Diagnostic Partner",
-                    description: `Retry Booking #${request.bookingId}`,
-                    order_id: res.razorpayOrderId,
-                    handler: async function (response) {
-                        try {
-                            const verifyRes = await UserAPI.verifyPrescriptionPayment({
-                                appointmentId: res.bookingMongoId,
-                                razorpayOrderId: response.razorpay_order_id,
-                                razorpayPaymentId: response.razorpay_payment_id,
-                                razorpaySignature: response.razorpay_signature
-                            });
-
-                            if (verifyRes && verifyRes.success) {
-                                showNotification("Payment successful and verified!", "success");
-                                fetchDetails(true);
-                            }
-                        } catch (err) {
-                            showNotification("Verification error.", "error");
-                        }
-                    },
-                    theme: { color: "#3d3f96" }
-                };
-                const rzp = new window.Razorpay(options);
-                rzp.open();
-            }
-        } catch (err) {
-            showNotification("Failed to generate retry payment order.", "error");
-        } finally {
-            setProcessingPayment(false);
-        }
-    };
-
     if (loading) {
         return (
             <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 space-y-4">
@@ -275,10 +231,10 @@ export default function LabPrescriptionOrderDetailPage() {
                 </div>
                 <div className="text-center">
                     <p className="text-sm font-black text-slate-800 uppercase tracking-widest">
-                        Retrieving Lab Quotation...
+                        Retrieving Lab Quotation &amp; Lifecycle...
                     </p>
                     <p className="text-xs font-semibold text-slate-400 mt-1">
-                        Fetching test approvals, home visit fees, &amp; appointment schedule
+                        Fetching test approvals, home visit charges, phlebotomist tracking, and reports
                     </p>
                 </div>
             </div>
@@ -295,18 +251,39 @@ export default function LabPrescriptionOrderDetailPage() {
                     onClick={() => router.back()}
                     className="mt-2 inline-flex items-center gap-2 bg-[#3d3f96] text-white text-xs font-black uppercase px-6 py-3 rounded-2xl cursor-pointer hover:bg-[#2e3075] transition"
                 >
-                    <ArrowLeft size={14} /> Go Back to Quotes
+                    <ArrowLeft size={14} /> Go Back to Orders
                 </button>
             </div>
         );
     }
 
-    const lab = request.labId || request.lab || {};
+    const lab = request.labId || {};
     const statusUpper = (request.status || '').toUpperCase().trim();
-    const isConfirmed = Boolean(request.bookingId) || statusUpper === 'CONFIRMED';
-    const isCancelled = statusUpper === 'CANCELLED' || statusUpper === 'REJECTED';
-    const isQuoteReady = !isConfirmed && !isCancelled && (statusUpper === 'BILL GENERATED' || statusUpper === 'QUOTED' || statusUpper === 'PENDING PAYMENT');
-    const canCancel = !isConfirmed && !isCancelled;
+    const billing = request.billingSummary || {};
+    const verifiedBill = request.verifiedBill || {};
+    const timeline = request.trackingTimeline || { steps: [] };
+    const reports = request.reports || {};
+    const convertedBooking = request.convertedBooking;
+
+    const isConfirmed = Boolean(convertedBooking || billing.isPaid || statusUpper === 'PAID' || statusUpper === 'CONFIRMED');
+    const isCancelled = statusUpper === 'CANCELLED' || statusUpper === 'REJECTED' || timeline.isTerminal;
+    const canPayNow = Boolean(billing.canPayNow || statusUpper === 'BILL GENERATED' || statusUpper === 'QUOTED');
+    const canCancel = Boolean(billing.canCancel !== undefined ? billing.canCancel : (!isConfirmed && !isCancelled));
+
+    // Dynamic list of tests to display: verifiedBill.items > tests > requestedTests
+    const displayTests =
+        (verifiedBill.items && verifiedBill.items.length > 0)
+            ? verifiedBill.items
+            : (request.tests && request.tests.length > 0)
+            ? request.tests
+            : (request.requestedTests && request.requestedTests.length > 0)
+            ? request.requestedTests
+            : [];
+
+    const totalBillAmount = billing.totalAmount || verifiedBill.totalAmount || 0;
+    const itemSubtotal = billing.itemTotal || verifiedBill.itemTotal || 0;
+    const homeVisitCharge = billing.deliveryCharge ?? verifiedBill.deliveryCharge ?? 0;
+    const totalTax = (billing.cgstTotal || 0) + (billing.sgstTotal || 0);
 
     return (
         <div className="max-w-[1400px] mx-auto py-6 px-4 sm:px-6 space-y-6 text-left select-none antialiased">
@@ -317,22 +294,33 @@ export default function LabPrescriptionOrderDetailPage() {
                     <button
                         onClick={() => router.push('/otherscreens/orders/labprescriptionorders')}
                         className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 flex items-center justify-center text-slate-600 transition shadow-xs cursor-pointer"
-                        title="Back to Orders"
+                        title="Back to Inquiries"
                     >
                         <ArrowLeft size={18} />
                     </button>
                     <div>
                         <div className="flex items-center gap-2 flex-wrap">
                             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-mono">
-                                #{request.requestId || requestId}
+                                #{request.requestId || request._id}
                             </h1>
-                            {request.bookingId && (
+                            {convertedBooking?.bookingId && (
                                 <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
-                                    Booking #{request.bookingId}
+                                    Booking #{convertedBooking.bookingId}
                                 </span>
                             )}
                             <span className="text-[10px] font-black uppercase text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-lg">
                                 {request.collectionType || 'Home Collection'}
+                            </span>
+                            <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-lg border ${
+                                isConfirmed
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : canPayNow
+                                    ? 'bg-amber-50 text-amber-700 border-amber-300 animate-pulse'
+                                    : isCancelled
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}>
+                                {request.status}
                             </span>
                         </div>
                         <p className="text-xs font-bold text-slate-400 flex items-center gap-1.5 mt-0.5">
@@ -363,7 +351,7 @@ export default function LabPrescriptionOrderDetailPage() {
             </div>
 
             {/* QUOTE READY ACTION BANNER */}
-            {isQuoteReady && (
+            {canPayNow && (
                 <div className="bg-gradient-to-r from-amber-500 to-indigo-600 rounded-3xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-5">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2">
@@ -373,20 +361,22 @@ export default function LabPrescriptionOrderDetailPage() {
                             </h2>
                         </div>
                         <p className="text-xs text-indigo-100 font-medium max-w-xl leading-relaxed">
-                            The laboratory has audited your prescription tests and generated the certified billing quotation below. Confirm with Cash on Collection or complete online payment.
+                            The laboratory has audited your prescription tests and generated the certified billing quotation below (₹{totalBillAmount}). Complete payment to confirm your sample collection slot.
                         </p>
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0 flex-wrap">
-                        <button
-                            type="button"
-                            disabled={processingPayment}
-                            onClick={handlePayCOD}
-                            className="px-5 py-3 bg-white text-slate-900 hover:bg-slate-100 rounded-2xl text-xs font-black uppercase tracking-wider shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                            <DollarSign size={14} className="text-emerald-600" />
-                            <span>Confirm with COD</span>
-                        </button>
+                        {billing.isCodAvailable && (
+                            <button
+                                type="button"
+                                disabled={processingPayment}
+                                onClick={handlePayCOD}
+                                className="px-5 py-3 bg-white text-slate-900 hover:bg-slate-100 rounded-2xl text-xs font-black uppercase tracking-wider shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                                <DollarSign size={14} className="text-emerald-600" />
+                                <span>Confirm with COD</span>
+                            </button>
+                        )}
 
                         <button
                             type="button"
@@ -395,37 +385,88 @@ export default function LabPrescriptionOrderDetailPage() {
                             className="px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-2xl text-xs font-black uppercase tracking-wider shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                             <CreditCard size={14} />
-                            <span>Pay Online (Razorpay)</span>
+                            <span>Pay Online (₹{totalBillAmount})</span>
                         </button>
                     </div>
                 </div>
             )}
 
-            {/* RETRY PAYMENT BANNER */}
-            {request.paymentStatus === 'Pending' && request.paymentMethod === 'Online' && isConfirmed && (
-                <div className="bg-rose-50 border border-rose-200 rounded-3xl p-4 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 text-rose-800 text-xs font-bold">
-                        <AlertTriangle size={16} />
-                        <span>Online transaction was incomplete or cancelled. Please retry to avoid cancellation.</span>
+            {/* TRACKING TIMELINE WORKBENCH */}
+            {timeline.steps && timeline.steps.length > 0 && (
+                <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                                Diagnostics Pipeline Tracker
+                            </span>
+                            <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                                <Sparkles size={14} className="text-[#3d3f96]" />
+                                Stage: <span className="text-[#3d3f96]">{timeline.currentStage || 'Prescription Verification'}</span>
+                            </h3>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-500">
+                                Step <strong>{timeline.currentStepNumber}</strong> of {timeline.totalSteps}
+                            </span>
+                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-indigo-50 text-[#3d3f96] border border-indigo-100">
+                                {timeline.currentStatus}
+                            </span>
+                        </div>
                     </div>
-                    <button
-                        type="button"
-                        onClick={handleRetryPayment}
-                        disabled={processingPayment}
-                        className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-wider"
-                    >
-                        Retry Payment
-                    </button>
+
+                    {/* Stepper Horizontal Scroll */}
+                    <div className="overflow-x-auto pb-2 scrollbar-thin">
+                        <div className="flex items-start justify-between min-w-[900px] gap-2 pt-2">
+                            {timeline.steps.map((st) => {
+                                const isDone = st.isCompleted;
+                                const isCurrent = st.isCurrent;
+
+                                return (
+                                    <div key={st.stepNumber} className="flex-1 flex flex-col items-center text-center relative px-2">
+                                        {/* Step Circle */}
+                                        <div
+                                            className={`w-9 h-9 rounded-full flex items-center justify-center font-mono text-xs font-black transition-all ${
+                                                isDone
+                                                    ? 'bg-[#3d3f96] text-white shadow-md shadow-indigo-100'
+                                                    : isCurrent
+                                                    ? 'bg-amber-500 text-white shadow-md ring-4 ring-amber-100 animate-bounce'
+                                                    : 'bg-slate-100 text-slate-400 border border-slate-200'
+                                            }`}
+                                        >
+                                            {isDone ? <CheckCircle2 size={16} /> : st.stepNumber}
+                                        </div>
+
+                                        {/* Step Details */}
+                                        <span
+                                            className={`text-[11px] font-black uppercase mt-2 block tracking-tight line-clamp-1 ${
+                                                isDone ? 'text-slate-800' : isCurrent ? 'text-amber-600' : 'text-slate-400'
+                                            }`}
+                                        >
+                                            {st.title}
+                                        </span>
+                                        <p className="text-[10px] text-slate-400 font-medium line-clamp-2 mt-0.5">
+                                            {st.description}
+                                        </p>
+                                        {st.timestamp && (
+                                            <span className="text-[9px] font-mono text-slate-400 block mt-1">
+                                                {new Date(st.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
                 </div>
             )}
 
             {/* MAIN 2-COLUMN GRID */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-                {/* LEFT COLUMN: TESTS & DETAILS (2 COLS) */}
+                {/* LEFT COLUMN: APPOINTMENT, TESTS & PATIENTS (2 COLS) */}
                 <div className="lg:col-span-2 space-y-6">
 
-                    {/* 1. Schedule & Patient Window */}
+                    {/* 1. Schedule & Appointment Details */}
                     <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -452,74 +493,191 @@ export default function LabPrescriptionOrderDetailPage() {
                             </div>
 
                             <div className="bg-slate-50 p-3.5 rounded-2xl">
-                                <span className="text-[10px] uppercase text-slate-400 block">Patient Member</span>
-                                <span className="text-slate-900 text-sm mt-0.5 block">
-                                    {request.patientName || "Primary User"}
+                                <span className="text-[10px] uppercase text-slate-400 block">Current Stage</span>
+                                <span className="text-slate-900 text-sm mt-0.5 block truncate">
+                                    {timeline.currentStage || request.status}
                                 </span>
                             </div>
                         </div>
                     </div>
 
-                    {/* 2. Audited Diagnostic Tests List */}
+                    {/* 2. Registered Patients Card */}
+                    {request.patients && request.patients.length > 0 && (
+                        <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-3">
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                    <Users size={14} className="text-[#3d3f96]" />
+                                    Patients for Investigation ({request.patients.length})
+                                </h3>
+                                <span className="text-[11px] font-bold text-slate-400">Scheduled</span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {request.patients.map((pt) => (
+                                    <div key={pt._id || pt.patientId} className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between text-xs">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-8 h-8 rounded-full bg-indigo-100 text-[#3d3f96] flex items-center justify-center font-black">
+                                                {pt.name?.charAt(0) || "P"}
+                                            </div>
+                                            <div>
+                                                <strong className="text-slate-900 font-extrabold block">{pt.name}</strong>
+                                                <span className="text-[10px] text-slate-400 font-semibold">
+                                                    Relation: {pt.relation || 'Self'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div className="text-right text-[11px] font-bold text-slate-500">
+                                            <span>{pt.gender || 'Other'}</span>
+                                            {pt.age ? <span className="block text-[10px] text-slate-400">{pt.age} yrs</span> : null}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 3. Diagnostic Investigations (Quoted / Requested) */}
                     <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                                 <FlaskConical size={14} className="text-[#3d3f96]" />
-                                Diagnostic Investigations ({request.tests?.length || 0})
+                                Diagnostic Investigations ({displayTests.length})
                             </h3>
-                            <span className="text-[11px] font-bold text-slate-400">Lab Audited</span>
+                            <span className="text-[11px] font-bold text-slate-400">
+                                {verifiedBill.items?.length > 0 ? "Lab Audited Quotation" : "Initial Requested List"}
+                            </span>
                         </div>
 
-                        <div className="divide-y divide-slate-100">
-                            {request.tests?.map((test, idx) => (
-                                <div key={test.testId || idx} className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4">
-                                    <div className="space-y-0.5 min-w-0">
-                                        <h4 className="text-sm font-extrabold text-slate-900 truncate">
-                                            {test.name}
-                                        </h4>
-                                        <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400">
-                                            <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-600">
-                                                {test.category || 'Pathology'}
+                        {displayTests.length === 0 ? (
+                            <div className="py-8 text-center bg-slate-50/60 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs font-bold">
+                                Prescription uploaded without manual test tagging. The lab technician is actively evaluating the slip to prepare your tests list.
+                            </div>
+                        ) : (
+                            <div className="divide-y divide-slate-100">
+                                {displayTests.map((test, idx) => (
+                                    <div key={test._id || test.testId || idx} className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4">
+                                        <div className="space-y-0.5 min-w-0">
+                                            <h4 className="text-sm font-extrabold text-slate-900 truncate">
+                                                {test.name}
+                                            </h4>
+                                            <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400">
+                                                <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-600">
+                                                    {test.category || test.productType || 'Diagnostic Investigation'}
+                                                </span>
+                                                {test.quantity > 1 && (
+                                                    <span>• Qty: {test.quantity}</span>
+                                                )}
+                                                {test.sampleType && (
+                                                    <span>• Sample: {test.sampleType}</span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="text-right shrink-0">
+                                            {test.mrp && test.mrp > (test.pricePerUnit || test.price || 0) && (
+                                                <span className="text-xs font-mono text-slate-400 line-through block">
+                                                    ₹{test.mrp}
+                                                </span>
+                                            )}
+                                            <span className="font-mono text-sm font-black text-slate-900">
+                                                ₹{test.totalPrice || test.pricePerUnit || test.price || test.approxPrice || 0}
                                             </span>
-                                            <span>•</span>
-                                            <span>Sample: {test.sampleType || 'Blood'}</span>
                                         </div>
                                     </div>
-
-                                    <div className="text-right shrink-0">
-                                        <span className="font-mono text-sm font-black text-slate-900">
-                                            ₹{test.price || test.approxPrice || 0}
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
-                    {/* 3. Prescription Document */}
-                    {request.prescriptionImageUrl && (
+                    {/* 4. Digital Reports Section */}
+                    {reports.hasAnyReport && (
+                        <div className="bg-white rounded-3xl border border-emerald-100 p-6 shadow-sm space-y-3">
+                            <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
+                                <h3 className="text-xs font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                                    <ShieldCheck size={16} className="text-emerald-600" />
+                                    Diagnostic Pathology Reports
+                                </h3>
+                                <span className="text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md border border-emerald-200">
+                                    Verified
+                                </span>
+                            </div>
+
+                            {reports.reportFile ? (
+                                <div className="flex items-center justify-between bg-emerald-50/50 p-4 rounded-2xl border border-emerald-200">
+                                    <div className="flex items-center gap-3">
+                                        <FileText className="text-emerald-700" size={24} />
+                                        <div>
+                                            <strong className="text-xs font-extrabold text-slate-900 block">
+                                                Complete Diagnostic Pathology Report
+                                            </strong>
+                                            <span className="text-[10px] text-slate-400 font-semibold">
+                                                Certified and signed digital lab document
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <a
+                                        href={getMediaUrl(reports.reportFile)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition"
+                                    >
+                                        <Download size={13} /> Download
+                                    </a>
+                                </div>
+                            ) : null}
+
+                            {reports.patientReports && reports.patientReports.length > 0 && (
+                                <div className="space-y-2 pt-2">
+                                    {reports.patientReports.map((pr, idx) => (
+                                        <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl text-xs">
+                                            <span className="font-bold text-slate-800">{pr.patientName} ({pr.testName})</span>
+                                            {pr.fileUrl && (
+                                                <a
+                                                    href={getMediaUrl(pr.fileUrl)}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-[#3d3f96] hover:underline font-bold flex items-center gap-1"
+                                                >
+                                                    <Download size={12} /> View
+                                                </a>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* 5. Attached Doctor Prescription Document */}
+                    {request.prescriptionImage && (
                         <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-3">
-                            <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                                <FileText size={14} className="text-[#3d3f96]" /> Attached Doctor Prescription
-                            </h3>
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                    <FileText size={14} className="text-[#3d3f96]" /> Attached Doctor Prescription
+                                </h3>
+                                <a
+                                    href={getMediaUrl(request.prescriptionImage)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-xs font-bold text-[#3d3f96] hover:underline flex items-center gap-1"
+                                >
+                                    <ExternalLink size={12} /> View Original Document
+                                </a>
+                            </div>
+
                             <div className="flex items-center gap-4">
                                 <img
-                                    src={getMediaUrl(request.prescriptionImageUrl)}
-                                    alt="Rx"
-                                    className="w-20 h-20 rounded-2xl object-cover border border-slate-200"
+                                    src={getMediaUrl(request.prescriptionImage)}
+                                    alt="Prescription"
+                                    className="w-24 h-24 rounded-2xl object-cover border border-slate-200 shadow-xs"
                                 />
                                 <div className="text-xs space-y-1">
                                     <strong className="text-slate-800 font-extrabold block">
-                                        Doctor: {request.doctorName || "Prescribed Doctor"}
+                                        Uploaded Doctor Slip
                                     </strong>
-                                    <a
-                                        href={getMediaUrl(request.prescriptionImageUrl)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-[#3d3f96] hover:underline font-bold inline-block"
-                                    >
-                                        View Full Document
-                                    </a>
+                                    <p className="text-slate-400 text-[11px] font-medium leading-relaxed">
+                                        Prescription document is stored securely and verified by licensed pathologists.
+                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -527,10 +685,10 @@ export default function LabPrescriptionOrderDetailPage() {
 
                 </div>
 
-                {/* RIGHT COLUMN: BILLING & LAB PARTNER (1 COL) */}
+                {/* RIGHT COLUMN: BILL SUMMARY, LAB PARTNER & ADDRESS (1 COL) */}
                 <div className="space-y-6">
 
-                    {/* Bill Summary */}
+                    {/* 1. Certified Quotation & Bill Summary */}
                     <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -538,7 +696,7 @@ export default function LabPrescriptionOrderDetailPage() {
                                 Certified Quotation
                             </h3>
                             <span className="text-[10px] font-black uppercase text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                                {request.paymentMethod || 'Pending'}
+                                {billing.isBillGenerated ? 'Bill Ready' : 'In Review'}
                             </span>
                         </div>
 
@@ -546,16 +704,23 @@ export default function LabPrescriptionOrderDetailPage() {
                             <div className="flex justify-between items-center">
                                 <span className="text-slate-500">Investigations Subtotal</span>
                                 <span className="font-mono text-slate-800">
-                                    ₹{request.billSummary?.itemTotal || request.tests?.reduce((a, b) => a + (b.price || b.approxPrice || 0), 0) || 0}
+                                    ₹{itemSubtotal}
                                 </span>
                             </div>
 
                             <div className="flex justify-between items-center">
-                                <span className="text-slate-500">Home Visit Phlebotomy Fee</span>
+                                <span className="text-slate-500">Home Phlebotomy Visit Fee</span>
                                 <span className="font-mono text-slate-800">
-                                    {request.billSummary?.homeVisitCharge > 0 ? `₹${request.billSummary.homeVisitCharge}` : 'FREE'}
+                                    {homeVisitCharge > 0 ? `₹${homeVisitCharge}` : 'FREE'}
                                 </span>
                             </div>
+
+                            {totalTax > 0 && (
+                                <div className="flex justify-between items-center text-slate-400 text-[11px]">
+                                    <span>Taxes (CGST + SGST)</span>
+                                    <span className="font-mono">₹{totalTax}</span>
+                                </div>
+                            )}
 
                             <div className="flex justify-between items-center text-slate-900 border-t border-slate-200 pt-3.5 text-sm font-black">
                                 <div>
@@ -563,16 +728,42 @@ export default function LabPrescriptionOrderDetailPage() {
                                     <span className="text-[10px] text-slate-400 font-bold">Inclusive of sample vial fees</span>
                                 </div>
                                 <span className="font-mono text-xl font-black text-[#3d3f96]">
-                                    ₹{request.billSummary?.totalAmount || request.totalAmount || 0}
+                                    ₹{totalBillAmount}
                                 </span>
                             </div>
                         </div>
+
+                        {/* Confirmation Button for Quote if in Payment State */}
+                        {canPayNow && (
+                            <div className="pt-2 border-t border-slate-100 space-y-2">
+                                <button
+                                    type="button"
+                                    disabled={processingPayment}
+                                    onClick={handlePayOnline}
+                                    className="w-full py-3 bg-[#3d3f96] hover:bg-[#2d2f75] text-white rounded-2xl text-xs font-black uppercase tracking-wider shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                                >
+                                    <CreditCard size={14} />
+                                    <span>Pay Online &amp; Book</span>
+                                </button>
+                                {billing.isCodAvailable && (
+                                    <button
+                                        type="button"
+                                        disabled={processingPayment}
+                                        onClick={handlePayCOD}
+                                        className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-2xl text-xs font-bold uppercase transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                    >
+                                        <DollarSign size={14} />
+                                        <span>Confirm with Cash on Collection</span>
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
 
-                    {/* Diagnostic Lab Center */}
+                    {/* 2. Diagnostic Lab Center Card */}
                     <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-3.5">
                         <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                            <Building2 size={14} className="text-[#3d3f96]" /> Diagnostic Partner
+                            <Building2 size={14} className="text-[#3d3f96]" /> Assigned Diagnostic Lab
                         </h3>
 
                         <div className="flex items-center gap-3.5">
@@ -585,31 +776,58 @@ export default function LabPrescriptionOrderDetailPage() {
                                 />
                             </div>
                             <div className="min-w-0 space-y-0.5">
-                                <h4 className="text-sm font-extrabold text-slate-900 truncate">
-                                    {lab.name || "Accredited Lab Center"}
+                                <h4 className="text-sm font-extrabold text-slate-900 truncate flex items-center gap-1.5">
+                                    {lab.name || "Accredited Diagnostic Center"}
+                                    {lab.rating && (
+                                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
+                                            <Star size={10} className="fill-amber-400 text-amber-400" />
+                                            {lab.rating}
+                                        </span>
+                                    )}
                                 </h4>
                                 <p className="text-xs font-bold text-slate-400 flex items-center gap-1">
-                                    <MapPin size={11} /> {lab.address || lab.city || "Diagnostic Center"}
+                                    <MapPin size={11} /> {lab.city || lab.address || "Punjab"}
                                 </p>
                             </div>
                         </div>
+
+                        {lab.phone && (
+                            <a
+                                href={`tel:${lab.phone}`}
+                                className="w-full py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200/70 rounded-xl text-slate-700 text-xs font-extrabold flex items-center justify-center gap-2 transition"
+                            >
+                                <Phone size={13} /> Call Laboratory Desk ({lab.phone})
+                            </a>
+                        )}
                     </div>
 
-                    {/* Address Card */}
+                    {/* 3. Sample Collection Destination Address */}
                     {request.address && (
                         <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm space-y-2 text-xs">
-                            <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                                <MapPin size={14} className="text-[#3d3f96]" /> Sample Collection Address
-                            </h3>
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                    <MapPin size={14} className="text-[#3d3f96]" /> Sample Collection Address
+                                </h3>
+                                <span className="text-[10px] font-black uppercase bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
+                                    {request.address.addressType || "Home"}
+                                </span>
+                            </div>
                             <strong className="text-slate-900 font-extrabold block text-sm">
                                 {request.address.name}
                             </strong>
-                            <p className="text-slate-600 font-medium">
-                                {[request.address.houseNo, request.address.sector, request.address.city, request.address.pincode].filter(Boolean).join(", ")}
+                            <p className="text-slate-600 font-medium leading-relaxed">
+                                {[
+                                    request.address.houseNo,
+                                    request.address.sector,
+                                    request.address.landmark,
+                                    request.address.city,
+                                    request.address.state,
+                                    request.address.pincode
+                                ].filter(Boolean).join(", ")}
                             </p>
                             {request.address.phone && (
-                                <p className="text-slate-400 font-bold pt-1">
-                                    Phone: {request.address.phone}
+                                <p className="text-slate-400 font-bold pt-1 flex items-center gap-1">
+                                    <Phone size={11} /> {request.address.phone}
                                 </p>
                             )}
                         </div>

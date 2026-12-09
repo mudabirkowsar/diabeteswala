@@ -642,7 +642,7 @@ export default function LabUploadPrescriptionPage() {
 
                 {/* Collection Mode */}
                 <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
-                  {["Home Collection", "Lab Visit"].map((mode) => (
+                  {["Home Collection", "Visit Lab"].map((mode) => (
                     <button
                       key={mode}
                       type="button"

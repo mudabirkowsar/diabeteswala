@@ -275,7 +275,7 @@ export default function LabOrderDetailPage() {
     const pickupOtp = booking.tracking?.otp || booking.pickupOtp;
 
     return (
-        <div className="max-w-[1400px] mx-auto py-6 px-4 sm:px-6 space-y-6 text-left select-none antialiased">
+        <div className="space-y-6 text-left select-none antialiased max-w-7xl mx-auto">
             {/* --- TOP NAVIGATION BAR --- */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-3">

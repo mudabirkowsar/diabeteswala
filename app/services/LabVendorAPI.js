@@ -655,6 +655,56 @@ const LabVendorAPI = {
 
 
 
+    // 1. Get all patient-uploaded prescription inquiries assigned to the logged-in Lab Provider
+    // params: { status: 'Pending Review' | 'Reviewing' | 'Bill Generated' | 'Rejected' | 'Paid' | 'Pending Payment' | 'Cancelled' | 'Expired' }
+    getProviderLabPrescriptionRequests: async (params = {}) => {
+        const response = await authApi.get('/provider/labs/prescription-request/list', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 2. Get full details of a single lab prescription request by MongoDB _id
+    // id: MongoDB _id of the LabPrescriptionRequest (e.g., '67c91f2a1b2c3d4e5f6a7b80')
+    getProviderLabPrescriptionRequestDetails: async (id) => {
+        const response = await authApi.get(`/provider/labs/prescription-request/details/${id}`);
+        return response.data;
+    },
+
+    // 3. Start manual verification of prescription (transitions status from 'Pending Review' to 'Reviewing')
+    // id: MongoDB _id of the LabPrescriptionRequest (e.g., '67c91f2a1b2c3d4e5f6a7b80')
+    startLabPrescriptionReview: async (id) => {
+        const response = await authApi.post(`/provider/labs/prescription-request/start-review/${id}`);
+        return response.data;
+    },
+
+    // 4. Submit verified test quotation & visit charges (sets status: 'Bill Generated' & sends push alert to patient)
+    // id: MongoDB _id of the LabPrescriptionRequest (e.g., '67c91f2a1b2c3d4e5f6a7b80')
+    // payload: { items: [{ name, pricePerUnit, mrp, quantity }], deliveryCharge?: 80 }
+    submitLabReviewBill: async (id, payload) => {
+        const response = await authApi.post(
+            `/provider/labs/prescription-request/review/${id}`,
+            payload
+        );
+        return response.data;
+    },
+
+    // 5. Reject prescription inquiry (sets status: 'Rejected' & releases held time slot immediately)
+    // id: MongoDB _id of the LabPrescriptionRequest (e.g., '67c91f2a1b2c3d4e5f6a7b80')
+    // reasonOrPayload: string reason e.g. 'Prescription image is blurry' or { reason: '...' }
+    rejectLabPrescriptionRequest: async (id, reasonOrPayload) => {
+        const payload = typeof reasonOrPayload === 'string'
+            ? { reason: reasonOrPayload }
+            : reasonOrPayload;
+        const response = await authApi.post(
+            `/provider/labs/prescription-request/reject/${id}`,
+            payload
+        );
+        return response.data;
+    },
+
+
+
 
 }
 
