@@ -26,24 +26,47 @@ import {
     FlaskConical,
     Tag,
     Building2,
-    ShieldCheck
+    ShieldCheck,
+    Truck,
+    Copy,
+    Bike,
+    UserCheck,
+    Lock,
+    Users
 } from 'lucide-react';
 import { toast, Toaster } from 'react-hot-toast';
 
-// Import Lab Provider API Service
+// Import API Services
 import LabVendorAPI from '../../../../../../services/LabVendorAPI';
+import UserAPI from '../../../../../../services/UserAPI';
 
 export default function LabPrescriptionOrderDetailPage({ params }) {
-    // Next.js 15 Client Components unwrap Promise params
-    const resolvedParams = params && typeof params.then === 'function'
-        ? React.use(params)
-        : params;
-
     const routeParams = useParams();
     const router = useRouter();
 
-    // Resolves MongoDB _id from route folder [id]
-    const _id = routeParams?.id || routeParams?._id || resolvedParams?.id || resolvedParams?._id || '';
+    // --- Robust ID Resolution (Handles Next.js 13/14/15, Promise params, and any folder naming [id]/[orderId]/[requestId]) ---
+    const [rawId, setRawId] = useState("");
+
+    useEffect(() => {
+        if (params && typeof params.then === 'function') {
+            params.then((p) => {
+                const resolved = p?.id || p?.orderId || p?.requestId || p?._id || (p ? Object.values(p)[0] : "");
+                if (resolved) setRawId(resolved);
+            });
+        } else if (params) {
+            const resolved = params?.id || params?.orderId || params?.requestId || params?._id || (params ? Object.values(params)[0] : "");
+            if (resolved) setRawId(resolved);
+        }
+    }, [params]);
+
+    const activeId =
+        rawId ||
+        routeParams?.id ||
+        routeParams?.orderId ||
+        routeParams?.requestId ||
+        routeParams?._id ||
+        (routeParams ? Object.values(routeParams)[0] : "") ||
+        "";
 
     // Data States
     const [order, setOrder] = useState(null);
@@ -60,6 +83,16 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
     // Rejection Modal State
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [rejectReason, setRejectReason] = useState('');
+
+    // Phlebotomist Fleet States
+    const [phlebotomists, setPhlebotomists] = useState([]);
+    const [showAssignModal, setShowAssignModal] = useState(false);
+    const [isReassigning, setIsReassigning] = useState(false);
+    const [loadingPhlebotomists, setLoadingPhlebotomists] = useState(false);
+
+    // Inspector modal for phlebotomist details & active route
+    const [inspectedPhlebotomist, setInspectedPhlebotomist] = useState(null);
+    const [inspectLoading, setInspectLoading] = useState(false);
 
     const presetRejectReasons = [
         "Prescription image is blurry or unreadable. Please upload a clear photo of the doctor's slip.",
@@ -79,14 +112,37 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
         return `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
     };
 
-    // --- Fetch Request Details ---
+    // --- Fetch Request Details with Provider & User API Fallbacks ---
     const fetchOrderDetails = useCallback(async () => {
-        if (!_id) return;
+        if (!activeId) return;
         setLoading(true);
         try {
-            const response = await LabVendorAPI.getProviderLabPrescriptionRequestDetails(_id);
-            if (response && response.success && response.data) {
-                const data = response.data;
+            let res = null;
+
+            // 1. Try Provider endpoint first
+            try {
+                if (LabVendorAPI && typeof LabVendorAPI.getProviderLabPrescriptionRequestDetails === 'function') {
+                    res = await LabVendorAPI.getProviderLabPrescriptionRequestDetails(activeId);
+                }
+            } catch (providerErr) {
+                console.warn("LabVendorAPI failed, attempting UserAPI fallback:", providerErr?.message);
+            }
+
+            // 2. If Provider call returned nothing or failed, fallback to UserAPI
+            if (!res || !res.success || !res.data) {
+                try {
+                    if (UserAPI && typeof UserAPI.getPrescriptionRequestDetails === 'function') {
+                        res = await UserAPI.getPrescriptionRequestDetails(activeId);
+                    }
+                } catch (userErr) {
+                    console.warn("UserAPI fallback failed:", userErr?.message);
+                }
+            }
+
+            // 3. Normalize data extraction
+            const data = res?.data?.data || res?.data || (res?._id ? res : null);
+
+            if (data && (data._id || data.requestId)) {
                 setOrder(data);
 
                 // Populate verified bill items if already prepared
@@ -102,7 +158,6 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
                     setDeliveryCharge(data.verifiedBill.deliveryCharge ?? 50);
                     setIsEditingBill(false);
                 } else if (data.requestedTests && data.requestedTests.length > 0) {
-                    // Pre-fill from requested / detected tests
                     const initialItems = data.requestedTests.map((t) => ({
                         name: t.name || '',
                         mrp: t.price || 0,
@@ -111,33 +166,49 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
                     }));
                     setBilledItems(initialItems);
                     setIsEditingBill(true);
+                } else if (data.tests && data.tests.length > 0) {
+                    const initialItems = data.tests.map((t) => ({
+                        name: t.name || '',
+                        mrp: t.price || t.approxPrice || 0,
+                        pricePerUnit: t.price || t.approxPrice || 0,
+                        quantity: 1
+                    }));
+                    setBilledItems(initialItems);
+                    setIsEditingBill(true);
                 } else {
                     setIsEditingBill(true);
                 }
             } else {
+                setOrder(null);
                 toast.error("Failed to load prescription inquiry details.");
             }
         } catch (err) {
             console.error("Error fetching lab Rx details:", err);
             toast.error(err?.response?.data?.message || err?.message || "Failed to load prescription inquiry.");
+            setOrder(null);
         } finally {
             setLoading(false);
         }
-    }, [_id]);
+    }, [activeId]);
 
     useEffect(() => {
-        if (_id) {
-            fetchOrderDetails();
+        if (!activeId) {
+            const timeout = setTimeout(() => {
+                if (!activeId) setLoading(false);
+            }, 500);
+            return () => clearTimeout(timeout);
         }
-    }, [_id, fetchOrderDetails]);
+        fetchOrderDetails();
+    }, [activeId, fetchOrderDetails]);
 
     // Status helpers
     const currentStatus = (order?.status || '').toUpperCase();
-    const isPaid = currentStatus === 'PAID';
+    const isPaid = currentStatus === 'PAID' || currentStatus === 'CONFIRMED' || Boolean(order?.convertedBooking?.bookingId);
     const isRejected = currentStatus === 'REJECTED' || currentStatus === 'CANCELLED';
+    const isHomeCollection = (order?.collectionType || '').toLowerCase().includes('home');
 
-    // Reliable MongoDB identifier for update actions
-    const targetMongoId = order?._id || _id;
+    // STRICTLY MongoDB _id: Never use human-readable orderId or bookingId
+    const targetMongoId = order?._id || activeId;
 
     // --- Action 1: Start Review ---
     const handleStartReview = async () => {
@@ -192,7 +263,7 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
         setBilledItems((prev) => prev.filter((_, i) => i !== index));
     };
 
-    // Calculations: formula itemTotal = sum(pricePerUnit * quantity), totalAmount = Math.round(itemTotal + deliveryCharge)
+    // Calculations
     const calculatedItemTotal = billedItems.reduce((acc, curr) => {
         return acc + (Number(curr.pricePerUnit || 0) * Number(curr.quantity || 0));
     }, 0);
@@ -256,7 +327,7 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
         }
     };
 
-    // --- Action 4: Reject Lab Prescription Request (Releases Slot) ---
+    // --- Action 4: Reject Lab Prescription Request ---
     const handleRejectRequest = async () => {
         if (!rejectReason.trim()) {
             toast.error("Please provide a decline reason.");
@@ -284,6 +355,81 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
             toast.error(err?.response?.data?.message || err?.message || "Error declining request.");
         } finally {
             setActionLoading(false);
+        }
+    };
+
+    // ==========================================
+    // PHLEBOTOMIST FLEET ACTIONS (HOME COLLECTION)
+    // ==========================================
+    const openAssignModal = async (isReassign = false) => {
+        setIsReassigning(isReassign);
+        setShowAssignModal(true);
+        setLoadingPhlebotomists(true);
+        try {
+            const res = await LabVendorAPI.getAvailablePhlebotomists();
+            if (res && res.success) {
+                setPhlebotomists(res.data || []);
+            } else {
+                toast.error("Could not load phlebotomist fleet.");
+            }
+        } catch (err) {
+            toast.error("Error fetching available phlebotomists.");
+        } finally {
+            setLoadingPhlebotomists(false);
+        }
+    };
+
+    // -----------------------------------------------------------------
+    // STRICTLY USES MONGO DB _id (24 hex characters) FOR ASSIGNMENT
+    // -----------------------------------------------------------------
+    const handleAssignDriver = async (phlebotomistId) => {
+        // Strictly target MongoDB _id
+        const mongoIdToSend = order?._id || activeId;
+
+        // ALERT: Confirms MongoDB _id sent to backend
+        alert(
+            `[ASSIGN PHLEBOTOMIST DEBUG]\n` +
+            `Action: ${isReassigning ? "Reassign" : "Assign"}\n` +
+            `MongoDB _id sent to backend: ${mongoIdToSend}\n` +
+            `Phlebotomist ID: ${phlebotomistId}`
+        );
+
+        setActionLoading(true);
+        try {
+            let res;
+            if (isReassigning) {
+                res = await LabVendorAPI.reassignPhlebotomist(mongoIdToSend, { newPhlebotomistId: phlebotomistId });
+            } else {
+                res = await LabVendorAPI.assignPhlebotomist(mongoIdToSend, { phlebotomistId });
+            }
+
+            if (res && res.success) {
+                toast.success(res.message || "Phlebotomist assigned successfully!");
+                setShowAssignModal(false);
+                fetchOrderDetails();
+            } else {
+                toast.error(res?.message || "Failed to assign phlebotomist.");
+            }
+        } catch (err) {
+            toast.error(err?.response?.data?.message || "Assignment error.");
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const inspectDriver = async (phlebotomistId) => {
+        setInspectLoading(true);
+        try {
+            const res = await LabVendorAPI.getPhlebotomistDetails(phlebotomistId);
+            if (res && res.success) {
+                setInspectedPhlebotomist(res.data);
+            } else {
+                toast.error("Failed to load phlebotomist details.");
+            }
+        } catch (err) {
+            toast.error("Could not load phlebotomist profile.");
+        } finally {
+            setInspectLoading(false);
         }
     };
 
@@ -345,21 +491,33 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
 
     if (!order) {
         return (
-            <div className="text-center py-20 bg-white rounded-3xl border border-slate-200 p-8 space-y-4">
+            <div className="text-center py-20 bg-white rounded-3xl border border-slate-200 p-8 space-y-4 max-w-lg mx-auto my-12 shadow-sm">
                 <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
                 <h2 className="text-lg font-bold text-slate-800">Prescription Request Not Found</h2>
-                <p className="text-xs text-slate-400">The requested ticket does not exist or was deleted.</p>
-                <button
-                    onClick={() => router.back()}
-                    className="px-5 py-2.5 bg-[#3d3f96] text-white rounded-xl text-xs font-bold cursor-pointer"
-                >
-                    Back to Inquiries
-                </button>
+                <p className="text-xs text-slate-400">
+                    We couldn&apos;t load the prescription inquiry for ticket <strong className="text-slate-700">{activeId || "N/A"}</strong>. It may be assigned to a different account or was removed.
+                </p>
+                <div className="flex items-center justify-center gap-3 pt-2">
+                    <button
+                        onClick={fetchOrderDetails}
+                        className="px-5 py-2.5 bg-indigo-50 text-[#3d3f96] rounded-xl text-xs font-bold cursor-pointer hover:bg-indigo-100 transition"
+                    >
+                        Try Again
+                    </button>
+                    <button
+                        onClick={() => router.push("/vendors/labvendor/dashboard/manageprescriptionorders")}
+                        className="px-5 py-2.5 bg-[#3d3f96] text-white rounded-xl text-xs font-bold cursor-pointer hover:bg-[#2e3077] transition"
+                    >
+                        Back to Inquiries
+                    </button>
+                </div>
             </div>
         );
     }
 
     const rxImageUrl = getFullImageUrl(order.prescriptionImage);
+    const assignedPhlebo = order.phlebotomist || order.phlebotomistId || order.convertedBooking?.phlebotomist;
+    const activePickupOtp = order.tracking?.otp || order.pickupOTP || order.otp || order.convertedBooking?.tracking?.otp;
 
     return (
         <div className="space-y-6 text-left antialiased max-w-7xl mx-auto pb-12 font-sans select-none">
@@ -379,6 +537,11 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
                             <h1 className="text-lg font-black text-slate-900 tracking-tight font-mono">
                                 #{order.requestId || order._id}
                             </h1>
+                            {order.convertedBooking?.bookingId && (
+                                <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                                    Booking #{order.convertedBooking.bookingId}
+                                </span>
+                            )}
                             {renderStatusBadge(order.status)}
                         </div>
                         <p className="text-xs text-slate-400 font-medium">
@@ -389,6 +552,18 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
 
                 {/* Top Action Buttons */}
                 <div className="flex flex-wrap items-center gap-2">
+                    {/* Unlocked Assign / Reassign Button if Home Collection & Paid */}
+                    {isHomeCollection && isPaid && (
+                        <button
+                            type="button"
+                            onClick={() => openAssignModal(Boolean(assignedPhlebo))}
+                            className="px-4 py-2.5 bg-[#3d3f96] hover:bg-[#2d2f75] text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+                        >
+                            <UserCheck size={14} />
+                            <span>{assignedPhlebo ? "Reassign Phlebotomist" : "Assign Phlebotomist"}</span>
+                        </button>
+                    )}
+
                     {(currentStatus === 'PENDING REVIEW' || currentStatus === 'PENDING') && (
                         <button
                             type="button"
@@ -418,18 +593,35 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
             {/* --- CONFIRMED BOOKING BANNER (Shown when Paid) --- */}
             {isPaid && (
                 <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-6 rounded-3xl shadow-md space-y-3">
-                    <div className="flex items-center gap-3.5">
-                        <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
-                            <CheckCircle2 size={26} className="text-white" />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5">
+                            <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
+                                <CheckCircle2 size={26} className="text-white" />
+                            </div>
+                            <div>
+                                <h3 className="text-base sm:text-lg font-black tracking-tight">
+                                    Patient Confirmed &amp; Paid Lab Quotation!
+                                </h3>
+                                <p className="text-xs text-emerald-100 font-medium mt-0.5">
+                                    {isHomeCollection
+                                        ? "The patient completed payment. Please assign a certified phlebotomist to collect blood/urine specimens on the scheduled window."
+                                        : "The patient completed payment. Sample collection will occur at your diagnostic facility desk."}
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h3 className="text-base sm:text-lg font-black tracking-tight">
-                                Quotation Accepted &amp; Confirmed!
-                            </h3>
-                            <p className="text-xs text-emerald-100 font-medium mt-0.5">
-                                The patient accepted the quotation and confirmed the sample collection appointment. Please dispatch your phlebotomist on the scheduled window.
-                            </p>
-                        </div>
+
+                        {activePickupOtp && (
+                            <div className="bg-white text-emerald-950 px-4 py-2 rounded-2xl shadow-sm flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                                <div>
+                                    <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
+                                        Doorstep Verification OTP
+                                    </span>
+                                    <span className="text-xl font-mono font-black tracking-widest text-emerald-700">
+                                        {activePickupOtp}
+                                    </span>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -516,6 +708,93 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
                             </div>
                         )}
                     </div>
+
+                    {/* --- PHLEBOTOMIST FLEET DISPATCH CARD (HOME COLLECTION ONLY) --- */}
+                    {isHomeCollection && (
+                        <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm space-y-3">
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <div>
+                                    <span className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                        <Truck size={14} className="text-[#3d3f96]" /> Phlebotomist Dispatch
+                                    </span>
+                                </div>
+                                {assignedPhlebo && isPaid && (
+                                    <button
+                                        type="button"
+                                        onClick={() => openAssignModal(true)}
+                                        className="text-xs font-bold text-[#3d3f96] hover:underline cursor-pointer"
+                                    >
+                                        Reassign Staff
+                                    </button>
+                                )}
+                            </div>
+
+                            {isPaid ? (
+                                assignedPhlebo ? (
+                                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-[#3d3f96] flex items-center justify-center font-black text-sm">
+                                                    {assignedPhlebo.name ? assignedPhlebo.name.charAt(0).toUpperCase() : <Truck size={18} />}
+                                                </div>
+                                                <div className="text-xs">
+                                                    <p className="font-black text-slate-900 text-sm">{assignedPhlebo.name || "Phlebotomist"}</p>
+                                                    <a href={`tel:${assignedPhlebo.phone}`} className="text-slate-500 font-semibold hover:text-[#3d3f96] hover:underline block">
+                                                        Ph: {assignedPhlebo.phone || "N/A"}
+                                                    </a>
+                                                </div>
+                                            </div>
+
+                                            {assignedPhlebo.status && (
+                                                <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${
+                                                    assignedPhlebo.status.toLowerCase() === 'busy'
+                                                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                }`}>
+                                                    {assignedPhlebo.status}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+                                            <button
+                                                type="button"
+                                                onClick={() => inspectDriver(assignedPhlebo._id || assignedPhlebo)}
+                                                className="text-xs font-bold text-[#3d3f96] hover:underline flex items-center gap-1 cursor-pointer"
+                                            >
+                                                <span>View Profile &amp; Route</span>
+                                                <ExternalLink size={11} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="text-center py-6 bg-slate-50/60 rounded-2xl border border-dashed border-slate-200 space-y-2">
+                                        <Truck size={26} className="mx-auto text-[#3d3f96]" />
+                                        <p className="text-xs text-slate-800 font-bold">Quotation Paid! Assign Phlebotomist</p>
+                                        <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                                            Payment confirmed. Please dispatch a team member to draw blood/urine samples.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => openAssignModal(false)}
+                                            className="mt-1 px-4 py-2 bg-[#3d3f96] hover:bg-[#2d2f75] text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 mx-auto cursor-pointer"
+                                        >
+                                            <Truck size={14} />
+                                            <span>Assign Phlebotomist</span>
+                                        </button>
+                                    </div>
+                                )
+                            ) : (
+                                <div className="text-center py-5 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 space-y-1.5">
+                                    <Lock size={20} className="mx-auto text-slate-300" />
+                                    <p className="text-xs text-slate-500 font-bold">Awaiting Patient Payment</p>
+                                    <p className="text-[11px] text-slate-400">
+                                        Phlebotomist fleet assignment unlocks automatically as soon as the patient approves your quote and pays.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Schedule & Appointment Window */}
                     <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm space-y-3">
@@ -882,6 +1161,147 @@ export default function LabPrescriptionOrderDetailPage({ params }) {
                     )}
                 </div>
             </div>
+
+            {/* ===================================================
+                MODAL: PHLEBOTOMIST DISPATCH SELECTOR
+            =================================================== */}
+            {showAssignModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
+
+                    <div className="bg-white rounded-[2rem] max-w-md w-full p-6 shadow-2xl border border-slate-100 relative z-10 animate-in fade-in zoom-in-95 duration-150">
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                            <div>
+                                <h3 className="text-sm font-black text-slate-900">
+                                    {isReassigning ? "Reassign Phlebotomist" : "Assign Phlebotomist"}
+                                </h3>
+                                <p className="text-[11px] text-slate-500 font-medium">Select a field staff member for sample collection</p>
+                            </div>
+                            <button onClick={() => setShowAssignModal(false)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                            {loadingPhlebotomists ? (
+                                <div className="py-8 flex flex-col items-center justify-center text-slate-400">
+                                    <Loader2 size={20} className="animate-spin text-[#3d3f96] mb-1" />
+                                    <span className="text-xs font-semibold">Checking fleet availability...</span>
+                                </div>
+                            ) : phlebotomists.length > 0 ? (
+                                phlebotomists.map((phlebo) => {
+                                    const isAvailable = phlebo.status === "Available";
+                                    return (
+                                        <div
+                                            key={phlebo._id}
+                                            className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-10 h-10 rounded-xl bg-indigo-100 text-[#3d3f96] font-bold text-xs flex items-center justify-center">
+                                                    {phlebo.name?.charAt(0) || "P"}
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs font-bold text-slate-900">{phlebo.name}</p>
+                                                    <span className="text-[10px] text-slate-500">Ph: {phlebo.phone}</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-2">
+                                                <span
+                                                    className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${
+                                                        isAvailable
+                                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                            : "bg-amber-50 text-amber-700 border-amber-200"
+                                                    }`}
+                                                >
+                                                    {phlebo.status}
+                                                </span>
+                                                <button
+                                                    disabled={actionLoading}
+                                                    onClick={() => handleAssignDriver(phlebo._id)}
+                                                    className="px-3 py-1 bg-[#3d3f96] hover:bg-[#2d2f75] text-white text-[11px] font-bold rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                                                >
+                                                    Assign
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })
+                            ) : (
+                                <p className="text-center py-6 text-xs text-slate-400">No active phlebotomists found online.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ===================================================
+                MODAL: INSPECT PHLEBOTOMIST PROFILE & ROUTE
+            =================================================== */}
+            {inspectedPhlebotomist && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setInspectedPhlebotomist(null)} />
+
+                    <div className="bg-white rounded-[2rem] max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative z-10 animate-in fade-in zoom-in-95 duration-150">
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                            <h3 className="text-sm font-black text-slate-900">Phlebotomist Profile &amp; Route</h3>
+                            <button onClick={() => setInspectedPhlebotomist(null)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        {/* Profile info */}
+                        <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-2xl mb-4">
+                            <div className="w-12 h-12 rounded-xl bg-indigo-100 text-[#3d3f96] font-black text-sm flex items-center justify-center">
+                                {inspectedPhlebotomist.phlebotomist?.name?.charAt(0) || <Truck size={20} />}
+                            </div>
+                            <div>
+                                <h4 className="text-sm font-bold text-slate-900">{inspectedPhlebotomist.phlebotomist?.name}</h4>
+                                <p className="text-xs text-slate-500">Ph: {inspectedPhlebotomist.phlebotomist?.phone}</p>
+                                <div className="flex items-center gap-2 text-[10px] text-slate-400 font-semibold mt-0.5">
+                                    <span>Vehicle: {inspectedPhlebotomist.phlebotomist?.vehicleType || "Bike"} ({inspectedPhlebotomist.phlebotomist?.vehicleNumber || "Standard"})</span>
+                                    <span>•</span>
+                                    <span>Status: <strong className="text-indigo-600">{inspectedPhlebotomist.phlebotomist?.status}</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Active Task / Booking Timeline */}
+                        {inspectedPhlebotomist.activeBooking ? (
+                            <div className="space-y-2">
+                                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">
+                                    Active Dispatched Task
+                                </span>
+                                <div className="p-3 bg-indigo-50/50 rounded-2xl border border-indigo-100 text-xs text-slate-700 space-y-1">
+                                    <div className="flex justify-between font-bold">
+                                        <span>Booking ID:</span>
+                                        <span>{inspectedPhlebotomist.activeBooking.bookingId}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>Patient:</span>
+                                        <span>{inspectedPhlebotomist.activeBooking.patientDetails?.name}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>Destination:</span>
+                                        <span className="truncate max-w-[200px]">
+                                            {inspectedPhlebotomist.activeBooking.patientDetails?.address}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <p className="text-xs text-slate-400 text-center py-3">No other active bookings currently in transit.</p>
+                        )}
+
+                        <button
+                            onClick={() => setInspectedPhlebotomist(null)}
+                            className="w-full mt-4 py-2.5 bg-slate-100 hover:bg-slate-200 font-bold rounded-xl text-xs text-slate-700 cursor-pointer"
+                        >
+                            Close
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* --- REJECT / DECLINE MODAL (Releases held slot) --- */}
             {showRejectModal && (

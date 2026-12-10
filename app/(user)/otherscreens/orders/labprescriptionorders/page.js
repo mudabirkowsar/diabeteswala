@@ -129,7 +129,7 @@ export default function LabPrescriptionOrdersPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-3">
                     <button
-                        onClick={() => router.push('/otherscreens/orders/laborders')}
+                        onClick={() => router.push('/otherscreens/orders')}
                         className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 hover:bg-slate-50 flex items-center justify-center text-slate-600 transition shadow-xs cursor-pointer"
                         title="Back to Lab Bookings"
                     >
