@@ -565,6 +565,33 @@ const PharmacyVendorAPI = {
         return response.data;
     },
 
+
+
+
+
+    // Step 3: Generate A4 Tax Invoice bill & save PDF on server
+    // orderId: Order MongoDB _id or custom orderId (e.g. 'MED-95640F' / 'DW-DIR-829104')
+    generatePharmacyOrderBill: async (orderId) => {
+        const response = await authApi.post(`/provider/pharmacy/orders/generate-bill/${orderId}`);
+        return response.data;
+    },
+
+    // Step 4: Fetch structured Tax Invoice JSON details (for in-app UI preview / print modal)
+    // orderId: Order MongoDB _id or custom orderId
+    getPharmacyOrderInvoiceDetails: async (orderId) => {
+        const response = await authApi.get(`/provider/pharmacy/orders/invoice/${orderId}`);
+        return response.data;
+    },
+
+    // Step 5: Download Tax Invoice PDF file (Pharmacy Panel stream)
+    // Returns binary blob so frontend can trigger native browser download
+    downloadPharmacyOrderInvoicePdf: async (orderId) => {
+        const response = await authApi.get(`/provider/pharmacy/orders/invoice/download/${orderId}`, {
+            responseType: 'blob',
+        });
+        return response.data;
+    },
+
 }
 
 export default PharmacyVendorAPI;
