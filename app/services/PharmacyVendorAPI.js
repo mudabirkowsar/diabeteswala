@@ -444,7 +444,7 @@ const PharmacyVendorAPI = {
 
 
 
-    
+
 
     // 1. Get all medicine referrals sent by clinic doctors to this Clinic Pharmacy
     // params: { status: 'Sent' | 'Dispensed', search: '...', page: 1, limit: 20 }
@@ -528,7 +528,7 @@ const PharmacyVendorAPI = {
 
 
 
-    
+
 
     // --- 1. Fetch Store Medicine Inventory ---
     getStoreMedicineInventory: async () => {
@@ -556,6 +556,12 @@ const PharmacyVendorAPI = {
     // orderId: MongoDB Document _id or custom order tracking code (e.g., 'DW-DIR-123456789')
     getPharmacyCreatedOrderDetails: async (orderId) => {
         const response = await authApi.get(`/provider/pharmacy/orders/pharmacy-created/details/${orderId}`);
+        return response.data;
+    },
+    // Poll / Check Razorpay Dynamic UPI QR code payment status for a direct pharmacy order
+    // orderId: Customer order code (e.g., 'DW-DIR-892104523') or MongoDB document _id
+    checkPharmacyQRPaymentStatus: async (orderId) => {
+        const response = await authApi.get(`/provider/pharmacy/orders/check-qr-payment/${orderId}`);
         return response.data;
     },
 
