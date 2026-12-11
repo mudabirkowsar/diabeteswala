@@ -522,6 +522,43 @@ const PharmacyVendorAPI = {
         return response.data;
     },
 
+
+
+
+
+
+
+    
+
+    // --- 1. Fetch Store Medicine Inventory ---
+    getStoreMedicineInventory: async () => {
+        const response = await authApi.get('/provider/pharmacy/inventory/my-list');
+        return response.data;
+    },
+
+    // --- 2. Create Direct Pharmacy Order (Counter / Walk-in / Phone-in) ---
+    // data: { customerName, customerPhone, customerEmail?, collectionType: 'Home Delivery' | 'Self Pickup', address?, deliveryCharge?, paymentMethod?, driverId?, anyInstruction?, medicines: [{ name, price, quantity, mrp, inventoryId, medicineId, hsn_number }] }
+    createDirectPharmacyOrder: async (data) => {
+        const response = await authApi.post('/provider/pharmacy/orders/create-direct', data);
+        return response.data;
+    },
+
+    // --- 4. Get Pharmacy-Created Orders List ---
+    // params: { page: 1, limit: 20, status?: 'Placed' | 'Packed' | 'Shipped' | 'Delivered' | 'Cancelled', search?: '...' }
+    getPharmacyCreatedOrdersList: async (params = {}) => {
+        const response = await authApi.get('/provider/pharmacy/orders/pharmacy-created/list', {
+            params,
+        });
+        return response.data;
+    },
+
+    // --- 5. Get Pharmacy-Created Single Order Details ---
+    // orderId: MongoDB Document _id or custom order tracking code (e.g., 'DW-DIR-123456789')
+    getPharmacyCreatedOrderDetails: async (orderId) => {
+        const response = await authApi.get(`/provider/pharmacy/orders/pharmacy-created/details/${orderId}`);
+        return response.data;
+    },
+
 }
 
 export default PharmacyVendorAPI;

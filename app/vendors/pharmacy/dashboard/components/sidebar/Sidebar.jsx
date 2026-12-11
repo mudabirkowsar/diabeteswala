@@ -67,7 +67,7 @@ export default function ClinicSidebar({ sidebarOpen }) {
             : []),
         { name: "Manage Medicine", route: "/vendors/pharmacy/dashboard/managemedicine", icon: FaPills },
         { name: "Manage Drivers", route: "/vendors/pharmacy/dashboard/managedrivers", icon: FaUserMd },
-        // { name: "Achievements", route: "/vendors/clinic/dashboard/achievements", icon: FaTrophy },
+        { name: "Create Order", route: "/vendors/pharmacy/dashboard/createorder", icon: FaTrophy },
         // { name: "Services", route: "/vendors/clinic/dashboard/services", icon: FaHandHoldingMedical },
         { name: "Pharmacy Timings", route: "/vendors/pharmacy/dashboard/pharmacytiming", icon: FaClock },
         { name: "Manage Coupon", route: "/vendors/pharmacy/dashboard/managecoupon", icon: FaUserMd },
