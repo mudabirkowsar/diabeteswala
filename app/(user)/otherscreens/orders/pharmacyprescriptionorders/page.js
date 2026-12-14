@@ -57,7 +57,7 @@ export default function PharmacyPrescriptionOrdersPage() {
         else setLoading(true);
 
         try {
-            const res = await UserAPI.getUserPrescriptionRequests({ page: currentPage });
+            const res = await UserAPI.getUserPharmacyPrescriptionRequests({ page: currentPage });
             if (res && res.success) {
                 setRequests(res.data || []);
                 setTotalPages(res.totalPages || 1);

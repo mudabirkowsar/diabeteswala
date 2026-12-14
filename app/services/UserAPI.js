@@ -377,7 +377,7 @@ const UserAPI = {
     },
 
     // --- Step 7: Get User Prescription Requests List ---
-    getUserPrescriptionRequests: async (params) => {
+    getUserPharmacyPrescriptionRequests: async (params) => {
         // params (optional): { page: 1 }
         const response = await authApi.get('/user/pharmacy/prescription-request/list', { params });
         return response.data;
