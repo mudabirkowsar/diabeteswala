@@ -592,6 +592,40 @@ const PharmacyVendorAPI = {
         return response.data;
     },
 
+
+
+
+
+
+    getPharmacyDeliveryWorkbench: async (params = {}) => {
+        const response = await authApi.get('/provider/pharmacy/orders/assign-delivery', {
+            params,
+        });
+        return response.data;
+    },
+
+      getPharmacyUnassignedOrders: async (params = {}) => {
+        const response = await authApi.get('/provider/pharmacy/orders/unassigned-orders', {
+            params,
+        });
+        return response.data;
+    },
+        // Screen 2: Get driver fleet management stats & active driver tracking table
+    getPharmacyDriverFleetTracking: async () => {
+        const response = await authApi.get('/provider/pharmacy/orders/track-drivers');
+        return response.data;
+    },
+
+    // Screen 3: Live Driver Tracker Modal (5-step timeline, order specs, recipient details & reassign lock)
+    // driverId: Driver MongoDB _id
+    getPharmacyDriverLiveTracking: async (driverId) => {
+        const response = await authApi.get(`/provider/pharmacy/orders/track-driver/${driverId}`);
+        return response.data;
+    },
+
+
+
+
 }
 
 export default PharmacyVendorAPI;
