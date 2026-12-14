@@ -604,13 +604,13 @@ const PharmacyVendorAPI = {
         return response.data;
     },
 
-      getPharmacyUnassignedOrders: async (params = {}) => {
+    getPharmacyUnassignedOrders: async (params = {}) => {
         const response = await authApi.get('/provider/pharmacy/orders/unassigned-orders', {
             params,
         });
         return response.data;
     },
-        // Screen 2: Get driver fleet management stats & active driver tracking table
+    // Screen 2: Get driver fleet management stats & active driver tracking table
     getPharmacyDriverFleetTracking: async () => {
         const response = await authApi.get('/provider/pharmacy/orders/track-drivers');
         return response.data;
