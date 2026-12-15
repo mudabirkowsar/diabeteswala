@@ -19,19 +19,67 @@ import {
   FlaskConical,
   Package,
   Calendar,
-  Clock,
   Home,
   Building2,
   Bike,
   Zap,
   MapPin,
-  Phone,
-  Compass
+  Plus,
+  Trash2,
+  Droplet,
+  Edit3,
+  X,
+  Printer
 } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 
 // Lab API Service import
 import LabVendorAPI from '../../../../../../services/LabVendorAPI';
+
+const COMMON_VIAL_TYPES = [
+  'EDTA (Lavender Top)',
+  'SST (Yellow Top)',
+  'Plain (Red Top)',
+  'Sodium Fluoride (Grey Top)',
+  'Sodium Citrate (Blue Top)',
+  'Heparin (Green Top)',
+  'Sterile Urine Container',
+  'Sterile Swab / Container'
+];
+
+const STICKER_SIZES = {
+  '50x25': { label: '50mm × 25mm (Standard Vial)', widthMm: 50, heightMm: 25 },
+  '50x30': { label: '50mm × 30mm (Medium Vial)', widthMm: 50, heightMm: 30 },
+  '75x50': { label: '75mm × 50mm (Large Container)', widthMm: 75, heightMm: 50 }
+};
+
+// Escape HTML safely for sticker print markup
+const escapeHtml = (str) =>
+  String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Generate deterministic crisp black-and-white barcode SVG from text
+const generateBarcodeSvg = (text = 'LAB') => {
+  const seedStr = String(text || 'LAB');
+  const bars = [];
+  let x = 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    const code = seedStr.charCodeAt(i);
+    for (let bit = 0; bit < 5; bit++) {
+      const w = ((code >> bit) & 1) === 1 ? 2 : 1;
+      if (bit % 2 === 0) {
+        bars.push(`<rect x="${x}" y="0" width="${w}" height="18" fill="#000" />`);
+      }
+      x += w + 1;
+    }
+  }
+  const totalWidth = Math.max(x, 60);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} 18" preserveAspectRatio="none" style="width:100%;height:14px;display:block;">${bars.join('')}</svg>`;
+};
 
 export default function DoctorReferralDetailPage() {
   const params = useParams();
@@ -44,6 +92,9 @@ export default function DoctorReferralDetailPage() {
   const [tests, setTests] = useState([]);
   const [labNotes, setLabNotes] = useState('');
   const [overallTestNote, setOverallTestNote] = useState('');
+
+  // --- Top-level Sample Info States ---
+  const [sampleDetails, setSampleDetails] = useState([]);
 
   // --- Charges & Surcharges ---
   const [collectionType, setCollectionType] = useState('clinicVisit'); // 'clinicVisit' | 'homeCollection'
@@ -69,6 +120,19 @@ export default function DoctorReferralDetailPage() {
   const [isRejectOpen, setIsRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
 
+  // Sample Collection Modal (Required Name, Vial & Quantity before marking collected)
+  const [isSampleModalOpen, setIsSampleModalOpen] = useState(false);
+  const [sampleModalRows, setSampleModalRows] = useState([
+    { nameOfTest: '', Vial: '', sampleQuantity: '' }
+  ]);
+  const [sampleModalNotes, setSampleModalNotes] = useState('');
+
+  // Sticker Preview & Print Modal
+  const [isStickerModalOpen, setIsStickerModalOpen] = useState(false);
+  const [stickersToPreview, setStickersToPreview] = useState([]);
+  const [stickerSize, setStickerSize] = useState('50x25');
+  const [stickerCopies, setStickerCopies] = useState(1);
+
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [phlebotomistsList, setPhlebotomistsList] = useState([]);
   const [scheduleForm, setScheduleForm] = useState({
@@ -81,6 +145,7 @@ export default function DoctorReferralDetailPage() {
     isRapidReport: false,
     phlebotomistId: '',
     notes: '',
+    sampleDetails: [{ nameOfTest: '', Vial: '', sampleQuantity: '' }],
     address: {
       name: '',
       phone: '',
@@ -89,18 +154,54 @@ export default function DoctorReferralDetailPage() {
       landmark: '',
       city: '',
       state: '',
+      country: 'India',
       pincode: '',
       addressType: 'Home'
     }
   });
 
+  // --- Helper: Build sample rows from existing sampleDetails or ticked tests ---
+  const buildSampleRows = (testsList = [], ref = {}, billing = {}) => {
+    const existingDetails =
+      (Array.isArray(ref.sampleDetails) && ref.sampleDetails.length > 0 && ref.sampleDetails) ||
+      (Array.isArray(billing.sampleDetails) && billing.sampleDetails.length > 0 && billing.sampleDetails) ||
+      [];
+
+    if (existingDetails.length > 0) {
+      return existingDetails.map((item) => ({
+        nameOfTest: item.nameOfTest || '',
+        Vial: item.Vial || item.vial || '',
+        sampleQuantity: item.sampleQuantity || ''
+      }));
+    }
+
+    const tickedTests = testsList.filter((t) => t.isTicked);
+    if (tickedTests.length > 0) {
+      return tickedTests.map((t, idx) => ({
+        nameOfTest: t.nameOfTest || t.name || '',
+        Vial: t.Vial || (idx === 0 ? ref.Vial || '' : ''),
+        sampleQuantity: t.sampleQuantity || (idx === 0 ? ref.sampleQuantity || '' : '')
+      }));
+    }
+
+    if (ref.nameOfTest || ref.Vial || ref.sampleQuantity) {
+      return [
+        {
+          nameOfTest: ref.nameOfTest || '',
+          Vial: ref.Vial || '',
+          sampleQuantity: ref.sampleQuantity || ''
+        }
+      ];
+    }
+
+    return [{ nameOfTest: '', Vial: '', sampleQuantity: '' }];
+  };
+
   // --- Fetch Details ---
   const fetchDetails = async () => {
     try {
       setLoading(true);
-      const fetchFn =
-        LabVendorAPI.getClinicLabDoctorReferralDetails
-      const res = await fetchFn(appointmentId);
+      const res = await LabVendorAPI.getClinicLabDoctorReferralDetails(appointmentId);
 
       if (res.success && res.data) {
         const data = res.data;
@@ -108,14 +209,31 @@ export default function DoctorReferralDetailPage() {
         const ref = data.clinicLabReferral || {};
         const billing = data.labBillingSummary || {};
 
-        // Normalize tests array
-        setTests(
+        const normalizedTests =
           ref.tests?.map((t) => ({
             ...t,
             price: t.price ?? 0,
-            isTicked: t.isTicked !== undefined ? t.isTicked : (t.isAvailable !== undefined ? t.isAvailable : true),
-            testNote: t.testNote || ''
-          })) || []
+            isTicked:
+              t.isTicked !== undefined
+                ? t.isTicked
+                : t.isAvailable !== undefined
+                  ? t.isAvailable
+                  : true,
+            testNote: t.testNote || '',
+            nameOfTest: t.nameOfTest || t.name || '',
+            Vial: t.Vial || t.vial || '',
+            sampleQuantity: t.sampleQuantity || ''
+          })) || [];
+
+        setTests(normalizedTests);
+
+        const initialSampleRows = buildSampleRows(normalizedTests, ref, billing);
+        setSampleDetails(
+          Array.isArray(ref.sampleDetails) && ref.sampleDetails.length > 0
+            ? ref.sampleDetails
+            : Array.isArray(billing.sampleDetails) && billing.sampleDetails.length > 0
+              ? billing.sampleDetails
+              : []
         );
 
         setLabNotes(ref.notes || '');
@@ -124,16 +242,15 @@ export default function DoctorReferralDetailPage() {
         setPaymentNotemessage(ref.paymentNotemessage || billing.paymentNotemessage || '');
         setPaymentStatus(ref.paymentStatus || billing.paymentStatus || 'Paid');
 
-        // Surcharges & Collection Type
         const activeCollType = ref.collectionType || billing.collectionType || 'clinicVisit';
         setCollectionType(activeCollType);
         setSampleAtHomeCharge(Number(ref.sampleAtHomeCharge ?? billing.sampleAtHomeCharge ?? 0));
         setRapidReportCharge(Number(ref.rapidReportCharge ?? billing.rapidReportCharge ?? 0));
         setIsRapidReport(Boolean(ref.isRapidReport ?? billing.isRapidReport ?? false));
 
-        // Resolve pre-existing address
         const existingAddr =
           ref.collectionAddress ||
+          billing.collectionAddress ||
           data.collectionAddress ||
           data.address ||
           {};
@@ -143,11 +260,14 @@ export default function DoctorReferralDetailPage() {
           collectionType: activeCollType,
           scheduledDate: ref.scheduledDate ? ref.scheduledDate.split('T')[0] : '',
           scheduledTime: ref.scheduledTime || '09:00 AM - 10:00 AM',
-          sampleAtHomeCharge: Number(ref.sampleAtHomeCharge ?? (activeCollType === 'homeCollection' ? 150 : 0)),
+          sampleAtHomeCharge: Number(
+            ref.sampleAtHomeCharge ?? (activeCollType === 'homeCollection' ? 150 : 0)
+          ),
           rapidReportCharge: Number(ref.rapidReportCharge ?? 0),
           isRapidReport: Boolean(ref.isRapidReport),
           phlebotomistId: ref.phlebotomistId?._id || ref.phlebotomistId || '',
           notes: ref.notes || '',
+          sampleDetails: initialSampleRows,
           address: {
             name: existingAddr.name || data.patients?.[0]?.patientName || data.userId?.name || '',
             phone: existingAddr.phone || data.patients?.[0]?.phone || data.userId?.phone || '',
@@ -156,6 +276,7 @@ export default function DoctorReferralDetailPage() {
             landmark: existingAddr.landmark || '',
             city: existingAddr.city || '',
             state: existingAddr.state || '',
+            country: existingAddr.country || 'India',
             pincode: existingAddr.pincode || '',
             addressType: existingAddr.addressType || 'Home'
           }
@@ -189,7 +310,280 @@ export default function DoctorReferralDetailPage() {
 
   const handleOpenScheduleModal = () => {
     loadPhlebotomists();
+    const ref = referralData?.clinicLabReferral || {};
+    const billing = referralData?.labBillingSummary || {};
+    setScheduleForm((prev) => ({
+      ...prev,
+      sampleDetails: buildSampleRows(tests, ref, billing)
+    }));
     setIsScheduleOpen(true);
+  };
+
+  // --- Open Mark Sample Collected Modal ---
+  const handleOpenSampleModal = () => {
+    const ref = referralData?.clinicLabReferral || {};
+    const billing = referralData?.labBillingSummary || {};
+    setSampleModalRows(buildSampleRows(tests, ref, billing));
+    setSampleModalNotes(labNotes || ref.notes || '');
+    setIsSampleModalOpen(true);
+  };
+
+  // --- Open Sticker Print Modal ---
+  const handleOpenStickerModal = (samplesList) => {
+    if (!samplesList || samplesList.length === 0) {
+      toast.error('Please add sample details before printing stickers.');
+      return;
+    }
+    setStickersToPreview(samplesList);
+    setStickerCopies(1);
+    setIsStickerModalOpen(true);
+  };
+
+  // --- Print Vial Stickers via Isolated Iframe ---
+  const handlePrintStickers = () => {
+    if (!stickersToPreview.length) return;
+
+    const preset = STICKER_SIZES[stickerSize] || STICKER_SIZES['50x25'];
+    const isLarge = stickerSize === '75x50';
+    const patientInfo = referralData?.patients?.[0] || referralData?.userId || {};
+    const ref = referralData?.clinicLabReferral || {};
+
+    const patientName = patientInfo.patientName || patientInfo.name || 'Patient';
+    const age = patientInfo.patientAge || patientInfo.age || '';
+    const gender = patientInfo.gender ? String(patientInfo.gender).charAt(0).toUpperCase() : '';
+    const ageGender = [age ? `${age}Y` : '', gender].filter(Boolean).join('/');
+    const bookingId = referralData?.bookingId || 'LAB';
+    const token = referralData?.formattedToken || '';
+    const collectedDateStr = ref.sampleCollectedAt
+      ? new Date(ref.sampleCollectedAt).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+      : new Date().toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+    const expandedStickers = [];
+    const copies = Math.max(1, Number(stickerCopies) || 1);
+    stickersToPreview.forEach((sample, idx) => {
+      for (let c = 0; c < copies; c++) {
+        expandedStickers.push({ ...sample, _barcodeSeed: `${bookingId}-${idx + 1}` });
+      }
+    });
+
+    const stickerCardsHtml = expandedStickers
+      .map(
+        (s) => `
+      <div class="sticker">
+        <div class="row-top">
+          <span class="booking">#${escapeHtml(bookingId)}${token ? ` • ${escapeHtml(token)}` : ''}</span>
+          <span class="time">${escapeHtml(collectedDateStr)}</span>
+        </div>
+        <div class="patient-row">
+          <span class="patient-name">${escapeHtml(patientName)}</span>
+          ${ageGender ? `<span class="age-gender">${escapeHtml(ageGender)}</span>` : ''}
+        </div>
+        <div class="test-name">${escapeHtml(s.nameOfTest || 'Sample')}</div>
+        <div class="vial-row">
+          <span class="vial-pill">${escapeHtml(s.Vial || '---')}</span>
+          <span class="qty-pill">${escapeHtml(s.sampleQuantity || '---')}</span>
+        </div>
+        <div class="barcode-wrap">
+          ${generateBarcodeSvg(s._barcodeSeed)}
+        </div>
+      </div>
+    `
+      )
+      .join('');
+
+    const printHtml = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>Vial Stickers - #${escapeHtml(bookingId)}</title>
+          <style>
+            @page {
+              size: ${preset.widthMm}mm ${preset.heightMm}mm;
+              margin: 0;
+            }
+            * {
+              box-sizing: border-box;
+              margin: 0;
+              padding: 0;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            html, body {
+              font-family: Arial, Helvetica, sans-serif;
+              background: #fff;
+              color: #000;
+            }
+            .sticker {
+              width: ${preset.widthMm}mm;
+              height: ${preset.heightMm}mm;
+              padding: ${isLarge ? '3mm' : '1.6mm 2mm'};
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+              overflow: hidden;
+              page-break-after: always;
+              break-after: page;
+            }
+            .sticker:last-child {
+              page-break-after: auto;
+              break-after: auto;
+            }
+            .row-top {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              font-size: ${isLarge ? '8pt' : '6pt'};
+              font-weight: 700;
+              border-bottom: 0.4pt solid #000;
+              padding-bottom: 0.6mm;
+            }
+            .patient-row {
+              display: flex;
+              justify-content: space-between;
+              align-items: baseline;
+              gap: 2mm;
+              font-size: ${isLarge ? '9.5pt' : '7pt'};
+              font-weight: 800;
+            }
+            .patient-name {
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+            .age-gender {
+              flex-shrink: 0;
+              font-size: ${isLarge ? '8pt' : '6pt'};
+            }
+            .test-name {
+              font-size: ${isLarge ? '9pt' : '6.5pt'};
+              font-weight: 700;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+            .vial-row {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              gap: 1.5mm;
+              font-size: ${isLarge ? '8pt' : '6pt'};
+              font-weight: 800;
+            }
+            .vial-pill {
+              border: 0.5pt solid #000;
+              padding: 0.3mm 1mm;
+              border-radius: 0.8mm;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+            .qty-pill {
+              background: #000;
+              color: #fff;
+              padding: 0.3mm 1.2mm;
+              border-radius: 0.8mm;
+              flex-shrink: 0;
+            }
+            .barcode-wrap {
+              margin-top: 0.4mm;
+            }
+          </style>
+        </head>
+        <body>
+          ${stickerCardsHtml}
+        </body>
+      </html>
+    `;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      toast.error('Unable to initialize print frame.');
+      return;
+    }
+
+    doc.open();
+    doc.write(printHtml);
+    doc.close();
+
+    setTimeout(() => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch (err) {
+        console.error('Print error:', err);
+        toast.error('Print dialog failed to open.');
+      } finally {
+        setTimeout(() => {
+          if (document.body.contains(iframe)) {
+            document.body.removeChild(iframe);
+          }
+        }, 60000);
+      }
+    }, 150);
+  };
+
+  // --- Sample Rows Handlers (for Mark Sample Modal) ---
+  const handleSampleRowChange = (index, field, value) => {
+    setSampleModalRows((prev) => {
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: value };
+      return next;
+    });
+  };
+
+  const handleAddSampleRow = () => {
+    setSampleModalRows((prev) => [...prev, { nameOfTest: '', Vial: '', sampleQuantity: '' }]);
+  };
+
+  const handleRemoveSampleRow = (index) => {
+    setSampleModalRows((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
+  };
+
+  // --- Schedule Modal Sample Rows Handlers (for Collected Now) ---
+  const handleScheduleSampleRowChange = (index, field, value) => {
+    setScheduleForm((prev) => {
+      const nextRows = [...prev.sampleDetails];
+      nextRows[index] = { ...nextRows[index], [field]: value };
+      return { ...prev, sampleDetails: nextRows };
+    });
+  };
+
+  const handleAddScheduleSampleRow = () => {
+    setScheduleForm((prev) => ({
+      ...prev,
+      sampleDetails: [...prev.sampleDetails, { nameOfTest: '', Vial: '', sampleQuantity: '' }]
+    }));
+  };
+
+  const handleRemoveScheduleSampleRow = (index) => {
+    setScheduleForm((prev) => ({
+      ...prev,
+      sampleDetails:
+        prev.sampleDetails.length > 1
+          ? prev.sampleDetails.filter((_, i) => i !== index)
+          : prev.sampleDetails
+    }));
   };
 
   // --- Toggle Test Availability ---
@@ -201,9 +595,10 @@ export default function DoctorReferralDetailPage() {
       next[index] = {
         ...next[index],
         isTicked: nextState,
-        testNote: !nextState && !next[index].testNote
-          ? `${next[index].name} clinic lab me available nahi hai`
-          : next[index].testNote
+        testNote:
+          !nextState && !next[index].testNote
+            ? `${next[index].name} clinic lab me available nahi hai`
+            : next[index].testNote
       };
       return next;
     });
@@ -257,11 +652,34 @@ export default function DoctorReferralDetailPage() {
     }
   }, [tests, overallTestNote]);
 
-  // --- Save Tests, Prices, Charges & Payment Info ---
+  // --- Save Tests, Prices, Sample Info, Charges & Payment Info ---
   const handleSaveTestsAndPayment = async (targetStatus) => {
     try {
       setSaving(true);
-      const currentStatus = targetStatus || referralData?.clinicLabReferral?.status || 'Sent';
+      const ref = referralData?.clinicLabReferral || {};
+      const currentStatus = targetStatus || ref.status || 'Sent';
+
+      const testDerivedSamples = tests
+        .filter((t) => t.isTicked && (t.Vial || t.sampleQuantity))
+        .map((t) => ({
+          nameOfTest: t.nameOfTest || t.name || '',
+          Vial: t.Vial || '',
+          sampleQuantity: t.sampleQuantity || ''
+        }));
+
+      const activeSampleDetails =
+        testDerivedSamples.length > 0 ? testDerivedSamples : sampleDetails;
+
+      const topNameOfTest =
+        activeSampleDetails.map((s) => s.nameOfTest).filter(Boolean).join(', ') ||
+        ref.nameOfTest ||
+        '';
+      const topVial =
+        activeSampleDetails.map((s) => s.Vial).filter(Boolean).join(', ') || ref.Vial || '';
+      const topQty =
+        activeSampleDetails.map((s) => s.sampleQuantity).filter(Boolean).join(', ') ||
+        ref.sampleQuantity ||
+        '';
 
       const payload = {
         tests: tests.map((t) => ({
@@ -270,11 +688,18 @@ export default function DoctorReferralDetailPage() {
           ...(t.packageId && { packageId: t.packageId }),
           itemType: t.itemType || (t.packageId ? 'LabPackage' : 'LabTest'),
           name: t.name,
+          nameOfTest: t.nameOfTest || t.name || '',
+          Vial: t.Vial || '',
+          sampleQuantity: t.sampleQuantity || '',
           price: Number(t.price) || 0,
           instructions: t.instructions || '',
           isTicked: Boolean(t.isTicked),
           testNote: t.testNote || ''
         })),
+        ...(topNameOfTest && { nameOfTest: topNameOfTest }),
+        ...(topVial && { Vial: topVial }),
+        ...(topQty && { sampleQuantity: topQty }),
+        ...(activeSampleDetails.length > 0 && { sampleDetails: activeSampleDetails }),
         collectionType,
         sampleAtHomeCharge: collectionType === 'homeCollection' ? Number(sampleAtHomeCharge) || 0 : 0,
         rapidReportCharge: isRapidReport ? Number(rapidReportCharge) || 0 : 0,
@@ -291,6 +716,12 @@ export default function DoctorReferralDetailPage() {
       if (reportFiles.length > 0) {
         const formData = new FormData();
         formData.append('tests', JSON.stringify(payload.tests));
+        if (topNameOfTest) formData.append('nameOfTest', topNameOfTest);
+        if (topVial) formData.append('Vial', topVial);
+        if (topQty) formData.append('sampleQuantity', topQty);
+        if (activeSampleDetails.length > 0) {
+          formData.append('sampleDetails', JSON.stringify(activeSampleDetails));
+        }
         formData.append('collectionType', payload.collectionType);
         formData.append('sampleAtHomeCharge', String(payload.sampleAtHomeCharge));
         formData.append('rapidReportCharge', String(payload.rapidReportCharge));
@@ -311,9 +742,10 @@ export default function DoctorReferralDetailPage() {
       if (res.success) {
         toast.success(res.message || 'Lab tests, charges & payment saved!');
         setReportFiles([]);
-        fetchDetails();
+        await fetchDetails();
         return true;
       }
+      return false;
     } catch (error) {
       console.error('Save error:', error);
       toast.error(error?.response?.data?.message || 'Failed to save details');
@@ -323,14 +755,46 @@ export default function DoctorReferralDetailPage() {
     }
   };
 
+  // --- Validate Sample Rows Helper ---
+  const validateSampleRows = (rows) => {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      toast.error('Please add at least one sample detail.');
+      return null;
+    }
+
+    const cleaned = rows.map((r) => ({
+      nameOfTest: (r.nameOfTest || '').trim(),
+      Vial: (r.Vial || '').trim(),
+      sampleQuantity: (r.sampleQuantity || '').trim()
+    }));
+
+    for (let i = 0; i < cleaned.length; i++) {
+      const row = cleaned[i];
+      if (!row.nameOfTest || !row.Vial || !row.sampleQuantity) {
+        toast.error(
+          `Sample #${i + 1}: Test Name, Vial Type, and Sample Quantity are all required before marking collected.`
+        );
+        return null;
+      }
+    }
+
+    return cleaned;
+  };
+
   // --- Schedule Sample Collection (Immediate or Later with Address) ---
   const handleScheduleCollectionSubmit = async (e) => {
     e.preventDefault();
     try {
       setScheduling(true);
-      const isHome = scheduleForm.collectionMode === 'Scheduled-Later' && scheduleForm.collectionType === 'homeCollection';
+      const isImmediate = scheduleForm.collectionMode === 'Sample-Collected';
+      const isHome = !isImmediate && scheduleForm.collectionType === 'homeCollection';
 
-      if (isHome && (!scheduleForm.address.houseNo || !scheduleForm.address.city || !scheduleForm.address.phone)) {
+      if (
+        isHome &&
+        (!scheduleForm.address.houseNo ||
+          !scheduleForm.address.city ||
+          !scheduleForm.address.phone)
+      ) {
         toast.error('House No, City, and Phone Number are required for Home Sample Collection.');
         setScheduling(false);
         return;
@@ -339,13 +803,24 @@ export default function DoctorReferralDetailPage() {
       const payload = {
         collectionMode: scheduleForm.collectionMode,
         notes: scheduleForm.notes,
-        rapidReportCharge: scheduleForm.isRapidReport ? Number(scheduleForm.rapidReportCharge) || 0 : 0,
+        rapidReportCharge: scheduleForm.isRapidReport
+          ? Number(scheduleForm.rapidReportCharge) || 0
+          : 0,
         isRapidReport: Boolean(scheduleForm.isRapidReport)
       };
 
-      if (scheduleForm.collectionMode === 'Sample-Collected') {
+      if (isImmediate) {
+        const validatedSamples = validateSampleRows(scheduleForm.sampleDetails);
+        if (!validatedSamples) {
+          setScheduling(false);
+          return;
+        }
         payload.collectionType = 'clinicVisit';
         payload.sampleAtHomeCharge = 0;
+        payload.sampleDetails = validatedSamples;
+        payload.nameOfTest = validatedSamples.map((s) => s.nameOfTest).join(', ');
+        payload.Vial = validatedSamples.map((s) => s.Vial).join(', ');
+        payload.sampleQuantity = validatedSamples.map((s) => s.sampleQuantity).join(', ');
       } else {
         payload.collectionType = scheduleForm.collectionType;
         payload.scheduledDate = scheduleForm.scheduledDate;
@@ -356,7 +831,7 @@ export default function DoctorReferralDetailPage() {
           if (scheduleForm.phlebotomistId) {
             payload.phlebotomistId = scheduleForm.phlebotomistId;
           }
-          payload.address = {
+          payload.collectionAddress = {
             name: scheduleForm.address.name,
             phone: scheduleForm.address.phone,
             houseNo: scheduleForm.address.houseNo,
@@ -375,7 +850,7 @@ export default function DoctorReferralDetailPage() {
 
       const res = await LabVendorAPI.scheduleClinicLabCollection(appointmentId, payload);
       if (res.success) {
-        toast.success(res.message || 'Sample collection scheduled successfully!');
+        toast.success(res.message || 'Sample collection updated successfully!');
         setIsScheduleOpen(false);
         fetchDetails();
       }
@@ -386,16 +861,29 @@ export default function DoctorReferralDetailPage() {
     }
   };
 
-  // --- Mark Sample Collected Quick Action ---
-  const handleMarkSampleCollected = async () => {
+  // --- Submit Mark Sample Collected (Requires Name, Vial & Sample Quantity) ---
+  const handleConfirmSampleCollected = async (e) => {
+    e.preventDefault();
+
+    const cleanedSamples = validateSampleRows(sampleModalRows);
+    if (!cleanedSamples) return;
+
     try {
       setMarkingSample(true);
-      const res = await LabVendorAPI.markClinicLabSampleCollected(appointmentId, {
+      const payload = {
         isSampleCollected: true,
-        notes: labNotes || 'Sample collected at Clinic Lab'
-      });
+        status: 'Sample-Collected',
+        nameOfTest: cleanedSamples.map((s) => s.nameOfTest).join(', '),
+        Vial: cleanedSamples.map((s) => s.Vial).join(', '),
+        sampleQuantity: cleanedSamples.map((s) => s.sampleQuantity).join(', '),
+        sampleDetails: cleanedSamples,
+        notes: sampleModalNotes.trim() || labNotes || 'Sample collected at Clinic Lab'
+      };
+
+      const res = await LabVendorAPI.markClinicLabSampleCollected(appointmentId, payload);
       if (res.success) {
         toast.success(res.message || 'Sample marked as collected!');
+        setIsSampleModalOpen(false);
         fetchDetails();
       }
     } catch (error) {
@@ -409,23 +897,13 @@ export default function DoctorReferralDetailPage() {
   const handleMarkReportReady = async () => {
     try {
       setCompleting(true);
-      await handleSaveTestsAndPayment('Report-Ready');
+      const saved = await handleSaveTestsAndPayment('Report-Ready');
+      if (!saved) return;
 
-      let payload;
-      if (reportFiles.length > 0) {
-        const formData = new FormData();
-        formData.append('status', 'Report-Ready');
-        formData.append('notes', labNotes || 'All test reports verified.');
-        reportFiles.forEach((file) => formData.append('clinicalReports', file));
-        payload = formData;
-      } else {
-        payload = {
-          status: 'Report-Ready',
-          notes: labNotes || 'All test reports verified.'
-        };
-      }
-
-      const res = await LabVendorAPI.updateClinicLabStatusAndReports(appointmentId, payload);
+      const res = await LabVendorAPI.updateClinicLabStatusAndReports(appointmentId, {
+        status: 'Report-Ready',
+        notes: labNotes || 'All test reports verified.'
+      });
       if (res.success) {
         toast.success('Order marked as Report-Ready successfully!');
         router.push('/vendors/labvendor/dashboard/manageinhouseorders');
@@ -502,19 +980,38 @@ export default function DoctorReferralDetailPage() {
   const patient = referralData.patients?.[0] || referralData.userId || {};
   const doctor = referralData.doctorId || referralData.clinicLabReferral?.sentBy || {};
   const referral = referralData.clinicLabReferral || {};
-  const phlebotomist = referral.phlebotomistId || referralData.labBillingSummary?.phlebotomist || null;
+  const phlebotomist =
+    referral.phlebotomistId || referralData.labBillingSummary?.phlebotomist || null;
   const tracking = referral.homeCollectionTracking || {};
-  const collectionAddr = referral.collectionAddress || referralData.labBillingSummary?.collectionAddress || referralData.address || null;
+  const collectionAddr =
+    referral.collectionAddress ||
+    referralData.labBillingSummary?.collectionAddress ||
+    referralData.address ||
+    null;
 
   const isReportReady = referral.status === 'Report-Ready';
-  const isSampleCollected = referral.status === 'Sample-Collected' || !!referral.sampleCollectedAt;
+  const isSampleCollected =
+    referral.status === 'Sample-Collected' || !!referral.sampleCollectedAt;
+
+  // Resolve sample summary for display
+  const displayedSamples =
+    Array.isArray(referral.sampleDetails) && referral.sampleDetails.length > 0
+      ? referral.sampleDetails
+      : referral.nameOfTest || referral.Vial || referral.sampleQuantity
+        ? [
+          {
+            nameOfTest: referral.nameOfTest || 'Sample',
+            Vial: referral.Vial || '---',
+            sampleQuantity: referral.sampleQuantity || '---'
+          }
+        ]
+        : [];
 
   return (
     <div className="min-h-screen text-slate-800 antialiased p-4 sm:p-6">
       <Toaster position="top-right" />
 
       <div className="max-w-7xl mx-auto space-y-6">
-
         {/* --- TOP BAR --- */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <button
@@ -545,7 +1042,11 @@ export default function DoctorReferralDetailPage() {
 
             {referral.collectionType && (
               <span className="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1">
-                {referral.collectionType === 'homeCollection' ? <Home size={12} /> : <Building2 size={12} />}
+                {referral.collectionType === 'homeCollection' ? (
+                  <Home size={12} />
+                ) : (
+                  <Building2 size={12} />
+                )}
                 {referral.collectionType === 'homeCollection' ? 'Home Collection' : 'Clinic Visit'}
               </span>
             )}
@@ -560,7 +1061,6 @@ export default function DoctorReferralDetailPage() {
 
         {/* --- OVERVIEW CARDS --- */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-
           {/* Patient Card */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
@@ -568,11 +1068,15 @@ export default function DoctorReferralDetailPage() {
               Patient Information
             </div>
             <div>
-              <h3 className="text-base font-black text-slate-900">{patient.patientName || patient.name || 'N/A'}</h3>
+              <h3 className="text-base font-black text-slate-900">
+                {patient.patientName || patient.name || 'N/A'}
+              </h3>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
                 {patient.patientAge || patient.age} Years • {patient.gender || 'Not specified'}
               </p>
-              <p className="text-xs text-slate-600 font-bold mt-1">Phone: {patient.phone || referralData.userId?.phone || 'N/A'}</p>
+              <p className="text-xs text-slate-600 font-bold mt-1">
+                Phone: {patient.phone || referralData.userId?.phone || 'N/A'}
+              </p>
             </div>
             <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
               <span>Booking ID:</span>
@@ -587,15 +1091,20 @@ export default function DoctorReferralDetailPage() {
               Referring Doctor
             </div>
             <div>
-              <h3 className="text-base font-black text-slate-900">{doctor.name || 'Clinic Doctor'}</h3>
+              <h3 className="text-base font-black text-slate-900">
+                {doctor.name || 'Clinic Doctor'}
+              </h3>
               <p className="text-xs text-indigo-600 font-bold mt-0.5">
-                {doctor.speciality || 'General Medicine'} {doctor.qualification ? `(${doctor.qualification})` : ''}
+                {doctor.speciality || 'General Medicine'}{' '}
+                {doctor.qualification ? `(${doctor.qualification})` : ''}
               </p>
               <p className="text-xs text-slate-500 mt-1">Cabin: {doctor.cabinNumber || 'OPD'}</p>
             </div>
             <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
               <span>Date & Time:</span>
-              <span className="font-bold text-slate-700">{referralData.appointmentTime || 'Today'}</span>
+              <span className="font-bold text-slate-700">
+                {referralData.appointmentTime || 'Today'}
+              </span>
             </div>
           </div>
 
@@ -615,7 +1124,8 @@ export default function DoctorReferralDetailPage() {
               <div>
                 <span className="text-slate-400">Advice: </span>
                 <span className="text-slate-600">
-                  {referralData.clinicalSummary?.doctorSuggestions || 'Routine lab test investigation'}
+                  {referralData.clinicalSummary?.doctorSuggestions ||
+                    'Routine lab test investigation'}
                 </span>
               </div>
               {referral.notes && (
@@ -625,7 +1135,6 @@ export default function DoctorReferralDetailPage() {
               )}
             </div>
           </div>
-
         </div>
 
         {/* --- ACCEPT / REJECT BANNER (IF PENDING) --- */}
@@ -634,8 +1143,12 @@ export default function DoctorReferralDetailPage() {
             <div className="flex items-center gap-2.5">
               <AlertCircle size={20} className="text-amber-600 shrink-0" />
               <div>
-                <h4 className="text-xs font-black text-amber-900">Lab Referral Acceptance Pending</h4>
-                <p className="text-xs text-amber-700">Please confirm if your clinic lab accepts this test requisition.</p>
+                <h4 className="text-xs font-black text-amber-900">
+                  Lab Referral Acceptance Pending
+                </h4>
+                <p className="text-xs text-amber-700">
+                  Please confirm if your clinic lab accepts this test requisition.
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -661,24 +1174,35 @@ export default function DoctorReferralDetailPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-white border border-indigo-100 flex items-center justify-center text-[#3d3f96] shrink-0">
-                  {referral.collectionType === 'homeCollection' ? <Bike size={20} /> : <Calendar size={20} />}
+                  {referral.collectionType === 'homeCollection' ? (
+                    <Bike size={20} />
+                  ) : (
+                    <Calendar size={20} />
+                  )}
                 </div>
                 <div>
                   <h4 className="text-xs font-black text-slate-900 flex items-center gap-2 flex-wrap">
                     <span>Sample Collection:</span>
                     <span className="text-[#3d3f96]">
-                      {referral.collectionType === 'homeCollection' ? 'Home Collection' : 'Clinic Visit'}
+                      {referral.collectionType === 'homeCollection'
+                        ? 'Home Collection'
+                        : 'Clinic Visit'}
                     </span>
                     {referral.scheduledDate && (
                       <span className="text-slate-600 font-semibold">
-                        ({new Date(referral.scheduledDate).toLocaleDateString()} {referral.scheduledTime ? `at ${referral.scheduledTime}` : ''})
+                        ({new Date(referral.scheduledDate).toLocaleDateString()}{' '}
+                        {referral.scheduledTime ? `at ${referral.scheduledTime}` : ''})
                       </span>
                     )}
                   </h4>
 
                   <div className="text-[11px] text-slate-500 font-medium flex flex-wrap items-center gap-2 mt-0.5">
                     {phlebotomist && (
-                      <span>Phlebotomist: <strong className="text-slate-800">{phlebotomist.name}</strong> ({phlebotomist.phone})</span>
+                      <span>
+                        Phlebotomist:{' '}
+                        <strong className="text-slate-800">{phlebotomist.name}</strong> (
+                        {phlebotomist.phone})
+                      </span>
                     )}
                     {tracking.otp && (
                       <span className="bg-white px-2 py-0.5 rounded border border-indigo-200 text-[#3d3f96] font-bold">
@@ -686,13 +1210,15 @@ export default function DoctorReferralDetailPage() {
                       </span>
                     )}
                     {tracking.status && (
-                      <span className="text-indigo-700 font-semibold">• Transit: {tracking.status}</span>
+                      <span className="text-indigo-700 font-semibold">
+                        • Transit: {tracking.status}
+                      </span>
                     )}
                   </div>
                 </div>
               </div>
 
-              {!isReportReady && (
+              {!isReportReady && !isSampleCollected && (
                 <button
                   onClick={handleOpenScheduleModal}
                   className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-[#3d3f96] border border-indigo-200 font-bold text-xs rounded-xl shadow-xs cursor-pointer self-start sm:self-auto"
@@ -708,11 +1234,19 @@ export default function DoctorReferralDetailPage() {
                 <MapPin size={15} className="text-[#3d3f96] shrink-0 mt-0.5" />
                 <div>
                   <span className="font-bold text-slate-800">
-                    {collectionAddr.name || patient.patientName} ({collectionAddr.phone || patient.phone})
+                    {collectionAddr.name || patient.patientName} (
+                    {collectionAddr.phone || patient.phone})
                   </span>
                   <p className="text-[11px] text-slate-600 mt-0.5">
                     {collectionAddr.fullAddress ||
-                      [collectionAddr.houseNo, collectionAddr.sector, collectionAddr.landmark, collectionAddr.city, collectionAddr.state, collectionAddr.pincode]
+                      [
+                        collectionAddr.houseNo,
+                        collectionAddr.sector,
+                        collectionAddr.landmark,
+                        collectionAddr.city,
+                        collectionAddr.state,
+                        collectionAddr.pincode
+                      ]
                         .filter(Boolean)
                         .join(', ')}
                   </p>
@@ -722,13 +1256,99 @@ export default function DoctorReferralDetailPage() {
           </div>
         )}
 
+        {/* --- COLLECTED SAMPLE & VIAL SUMMARY CARD + PRINT STICKER --- */}
+        {(isSampleCollected || displayedSamples.length > 0) && (
+          <div className="bg-purple-50/40 border border-purple-200 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-white border border-purple-200 flex items-center justify-center text-purple-700 shrink-0">
+                  <Droplet size={18} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-slate-900">
+                    Sample & Vial Details
+                    {isSampleCollected && referral.sampleCollectedAt && (
+                      <span className="ml-2 text-[11px] font-semibold text-purple-700">
+                        • Collected on {new Date(referral.sampleCollectedAt).toLocaleString()}
+                      </span>
+                    )}
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Specimen tracking breakdown (Test Name, Vial Type & Sample Quantity)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                {displayedSamples.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenStickerModal(displayedSamples)}
+                    className="px-3 py-1.5 bg-[#3d3f96] hover:bg-[#343580] text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    <Printer size={13} />
+                    Print Vial Stickers
+                  </button>
+                )}
+
+                {!isReportReady && referral.acceptanceStatus === 'Accepted' && (
+                  <button
+                    type="button"
+                    onClick={handleOpenSampleModal}
+                    className="px-3 py-1.5 bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 size={13} />
+                    {isSampleCollected ? 'Edit Sample Info' : 'Fill Sample Info'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {displayedSamples.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {displayedSamples.map((s, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white rounded-xl p-3 border border-purple-100 text-xs space-y-1.5 shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-black text-slate-800 truncate">
+                        {s.nameOfTest || '---'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenStickerModal([s])}
+                        title="Print sticker for this vial"
+                        className="p-1 rounded-lg text-[#3d3f96] hover:bg-indigo-50 cursor-pointer shrink-0"
+                      >
+                        <Printer size={13} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-600">
+                      <span>
+                        Vial: <strong className="text-purple-700">{s.Vial || '---'}</strong>
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold border border-purple-100">
+                        {s.sampleQuantity || '---'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* --- ADVISED TESTS & AVAILABILITY TABLE --- */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-black text-slate-900">Doctor Advised Tests & Packages</h3>
+              <h3 className="text-base font-black text-slate-900">
+                Doctor Advised Tests & Packages
+              </h3>
               <p className="text-xs text-slate-500">
-                Tick available tests to include in billing. Unticked tests stay in referral with ₹0 charge and an availability note.
+                Tick available tests to include in billing. Unticked tests stay in referral with ₹0
+                charge and an availability note.
               </p>
             </div>
 
@@ -751,9 +1371,10 @@ export default function DoctorReferralDetailPage() {
                   <th className="py-3 px-4 w-12 text-center">Available</th>
                   <th className="py-3 px-4">Test / Package Details</th>
                   <th className="py-3 px-4">Instructions</th>
-                  <th className="py-3 px-4 w-32">Price (₹)</th>
+                  <th className="py-3 px-4 w-56">Vial & Quantity</th>
+                  <th className="py-3 px-4 w-28">Price (₹)</th>
                   <th className="py-3 px-4 text-right w-28">Total (₹)</th>
-                  <th className="py-3 px-4 w-64">Availability Note</th>
+                  <th className="py-3 px-4 w-56">Availability Note</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -784,7 +1405,10 @@ export default function DoctorReferralDetailPage() {
                       </td>
 
                       <td className="py-3.5 px-4 font-bold text-slate-800">
-                        <div className={`flex items-center gap-2 ${!isAvailable ? 'line-through text-slate-400' : ''}`}>
+                        <div
+                          className={`flex items-center gap-2 ${!isAvailable ? 'line-through text-slate-400' : ''
+                            }`}
+                        >
                           <span>{row.name}</span>
                           <span
                             className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${isPackage
@@ -804,6 +1428,36 @@ export default function DoctorReferralDetailPage() {
 
                       <td className="py-3.5 px-4">
                         {isReportReady || !isAvailable ? (
+                          <span className="text-[11px] text-slate-500">
+                            {row.Vial || row.sampleQuantity
+                              ? `${row.Vial || '---'} (${row.sampleQuantity || '---'})`
+                              : '---'}
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              list="vial-suggestions"
+                              placeholder="Vial type"
+                              value={row.Vial || ''}
+                              onChange={(e) => handleTestFieldChange(idx, 'Vial', e.target.value)}
+                              className="w-32 px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-[#3d3f96]"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Qty (2 ml)"
+                              value={row.sampleQuantity || ''}
+                              onChange={(e) =>
+                                handleTestFieldChange(idx, 'sampleQuantity', e.target.value)
+                              }
+                              className="w-20 px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-[#3d3f96]"
+                            />
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        {isReportReady || !isAvailable ? (
                           <span className="font-bold text-slate-800">₹{row.price}</span>
                         ) : (
                           <input
@@ -818,20 +1472,28 @@ export default function DoctorReferralDetailPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right font-black">
-                        <span className={isAvailable ? 'text-slate-900' : 'text-slate-400 line-through'}>
+                        <span
+                          className={
+                            isAvailable ? 'text-slate-900' : 'text-slate-400 line-through'
+                          }
+                        >
                           ₹{rowTotal.toFixed(2)}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-4">
                         {isReportReady ? (
-                          <span className="text-slate-500 italic text-[11px]">{row.testNote || '---'}</span>
+                          <span className="text-slate-500 italic text-[11px]">
+                            {row.testNote || '---'}
+                          </span>
                         ) : (
                           <input
                             type="text"
                             placeholder={!isAvailable ? 'Reason why unavailable...' : 'Remarks...'}
                             value={row.testNote || ''}
-                            onChange={(e) => handleTestFieldChange(idx, 'testNote', e.target.value)}
+                            onChange={(e) =>
+                              handleTestFieldChange(idx, 'testNote', e.target.value)
+                            }
                             className={`w-full px-2 py-1 rounded-lg border text-xs focus:outline-none ${!isAvailable
                                 ? 'border-rose-200 bg-rose-50/40 text-[#EB333C] focus:border-[#EB333C]'
                                 : 'border-slate-200 text-slate-700 focus:border-[#3d3f96]'
@@ -850,20 +1512,28 @@ export default function DoctorReferralDetailPage() {
           <div className="bg-slate-50 p-4 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="text-xs text-slate-600 font-medium space-y-1">
               <div>
-                Tests Subtotal: <strong className="text-slate-900">₹{testsSubtotal.toFixed(2)}</strong> ({availableCount} Billed)
+                Tests Subtotal:{' '}
+                <strong className="text-slate-900">₹{testsSubtotal.toFixed(2)}</strong> (
+                {availableCount} Billed)
               </div>
               <div className="text-[11px] text-slate-500 flex items-center gap-3">
                 {collectionType === 'homeCollection' && (
-                  <span>+ Home Visit: <strong className="text-slate-700">₹{sampleAtHomeCharge}</strong></span>
+                  <span>
+                    + Home Visit: <strong className="text-slate-700">₹{sampleAtHomeCharge}</strong>
+                  </span>
                 )}
                 {isRapidReport && (
-                  <span>+ Rapid Report: <strong className="text-slate-700">₹{rapidReportCharge}</strong></span>
+                  <span>
+                    + Rapid Report: <strong className="text-slate-700">₹{rapidReportCharge}</strong>
+                  </span>
                 )}
               </div>
             </div>
 
             <div className="flex items-center gap-3 self-end sm:self-auto">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Payable:</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Total Payable:
+              </span>
               <span className="text-xl font-black text-[#3d3f96]">₹{grandTotal.toFixed(2)}</span>
             </div>
           </div>
@@ -871,7 +1541,6 @@ export default function DoctorReferralDetailPage() {
 
         {/* --- PAYMENT & CHARGES GRID --- */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
           {/* Payment & Surcharges Card */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-600">
@@ -881,7 +1550,9 @@ export default function DoctorReferralDetailPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-bold text-slate-500 block mb-1">Payment Mode</label>
+                <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  Payment Mode
+                </label>
                 <select
                   disabled={isReportReady}
                   value={paymentMode}
@@ -894,7 +1565,9 @@ export default function DoctorReferralDetailPage() {
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-500 block mb-1">Payment Status</label>
+                <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  Payment Status
+                </label>
                 <select
                   disabled={isReportReady}
                   value={paymentStatus}
@@ -908,7 +1581,9 @@ export default function DoctorReferralDetailPage() {
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-500 block mb-1">Payment Reference Note</label>
+              <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                Payment Reference Note
+              </label>
               <input
                 type="text"
                 disabled={isReportReady}
@@ -969,12 +1644,10 @@ export default function DoctorReferralDetailPage() {
               Visible to the referring doctor and patient on their lab requisition summary.
             </p>
           </div>
-
         </div>
 
         {/* --- REPORTS ATTACHMENT & LAB REMARKS --- */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
           {/* Remarks */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
             <label className="text-xs font-black uppercase tracking-wider text-slate-600 block">
@@ -1021,7 +1694,9 @@ export default function DoctorReferralDetailPage() {
 
             {referralData.clinicalSummary?.uploadedReports?.length > 0 && (
               <div className="space-y-1">
-                <span className="text-[11px] font-bold text-slate-400">Attached Diagnostic Reports:</span>
+                <span className="text-[11px] font-bold text-slate-400">
+                  Attached Diagnostic Reports:
+                </span>
                 <div className="flex flex-wrap gap-2">
                   {referralData.clinicalSummary.uploadedReports.map((fileUrl, index) => (
                     <a
@@ -1039,30 +1714,32 @@ export default function DoctorReferralDetailPage() {
               </div>
             )}
           </div>
-
         </div>
 
         {/* --- FOOTER ACTION BUTTONS --- */}
         {!isReportReady && (
           <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-            {/* Schedule Sample Button */}
-            <button
-              type="button"
-              onClick={handleOpenScheduleModal}
-              className="px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[#3d3f96] font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
-            >
-              <Calendar size={14} />
-              Schedule Collection
-            </button>
+            {/* Schedule Sample Button (Hidden once sample is collected) */}
+            {!isSampleCollected && (
+              <button
+                type="button"
+                onClick={handleOpenScheduleModal}
+                className="px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[#3d3f96] font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+              >
+                <Calendar size={14} />
+                Schedule Collection
+              </button>
+            )}
 
-            {/* Mark Sample Collected Button */}
+            {/* Mark Sample Collected Button (Opens Sample Info Modal) */}
             {!isSampleCollected && referral.acceptanceStatus === 'Accepted' && (
               <button
-                onClick={handleMarkSampleCollected}
+                type="button"
+                onClick={handleOpenSampleModal}
                 disabled={markingSample}
                 className="px-5 py-2.5 rounded-xl border border-purple-300 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
-                {markingSample ? <RefreshCw size={14} className="animate-spin" /> : <FlaskConical size={14} />}
+                <FlaskConical size={14} />
                 Mark Sample Collected
               </button>
             )}
@@ -1084,25 +1761,192 @@ export default function DoctorReferralDetailPage() {
                 disabled={completing}
                 className="px-6 py-2.5 rounded-xl bg-[#3d3f96] hover:bg-[#343580] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-indigo-100 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
               >
-                {completing ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                {completing ? (
+                  <RefreshCw size={14} className="animate-spin" />
+                ) : (
+                  <CheckCircle2 size={16} />
+                )}
                 Mark Report-Ready & Complete
               </button>
             )}
           </div>
         )}
-
       </div>
 
-      {/* --- MODAL 1: SCHEDULE COLLECTION (INCLUDES ADDRESS & PHLEBOTOMIST) --- */}
+      {/* Shared Vial Datalist */}
+      <datalist id="vial-suggestions">
+        {COMMON_VIAL_TYPES.map((v) => (
+          <option key={v} value={v} />
+        ))}
+      </datalist>
+
+      {/* --- MODAL 0: MARK SAMPLE COLLECTED (MANDATORY TEST NAME, VIAL & QUANTITY) --- */}
+      {isSampleModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmSampleCollected}
+            className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-purple-700">
+                <FlaskConical size={20} />
+                <div>
+                  <h3 className="text-base font-black text-slate-900">
+                    {isSampleCollected
+                      ? 'Update Collected Sample Details'
+                      : 'Complete Sample Collection Details'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Fill in Test Name, Vial / Tube Type, and Sample Quantity before marking
+                    collection complete.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsSampleModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Multi-sample rows */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-slate-600">
+                  Specimen / Vial Breakdown *
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddSampleRow}
+                  className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus size={13} />
+                  Add Sample / Vial
+                </button>
+              </div>
+
+              {sampleModalRows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 items-end"
+                >
+                  <div className="sm:col-span-5">
+                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                      Test / Sample Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Complete Blood Count (CBC)"
+                      value={row.nameOfTest}
+                      onChange={(e) => handleSampleRowChange(idx, 'nameOfTest', e.target.value)}
+                      className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-purple-600"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                      Vial / Tube Type *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      list="vial-suggestions"
+                      placeholder="e.g. EDTA (Lavender Top)"
+                      value={row.Vial}
+                      onChange={(e) => handleSampleRowChange(idx, 'Vial', e.target.value)}
+                      className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-purple-600"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                      Quantity *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 3 ml"
+                      value={row.sampleQuantity}
+                      onChange={(e) =>
+                        handleSampleRowChange(idx, 'sampleQuantity', e.target.value)
+                      }
+                      className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-purple-600"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-1 flex justify-end">
+                    <button
+                      type="button"
+                      disabled={sampleModalRows.length <= 1}
+                      onClick={() => handleRemoveSampleRow(idx)}
+                      className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      title="Remove sample row"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                Collection Notes
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Sample labeled and sent to biochemistry desk"
+                value={sampleModalNotes}
+                onChange={(e) => setSampleModalNotes(e.target.value)}
+                className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-purple-600"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsSampleModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={markingSample}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-700 text-white hover:bg-purple-800 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {markingSample && <RefreshCw size={13} className="animate-spin" />}
+                {isSampleCollected ? 'Save Sample Details' : 'Confirm & Mark Sample Collected'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* --- MODAL 1: SCHEDULE COLLECTION --- */}
       {isScheduleOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleScheduleCollectionSubmit}
-            className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto"
           >
-            <div className="flex items-center gap-2 text-[#3d3f96]">
-              <Calendar size={20} />
-              <h3 className="text-base font-black text-slate-900">Schedule Sample Collection</h3>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#3d3f96]">
+                <Calendar size={20} />
+                <h3 className="text-base font-black text-slate-900">Schedule Sample Collection</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsScheduleOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
             </div>
 
             {/* Mode & Type Selection */}
@@ -1117,7 +1961,8 @@ export default function DoctorReferralDetailPage() {
                     sampleAtHomeCharge: 0
                   }))
                 }
-                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${scheduleForm.collectionMode === 'Scheduled-Later' && scheduleForm.collectionType === 'clinicVisit'
+                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${scheduleForm.collectionMode === 'Scheduled-Later' &&
+                    scheduleForm.collectionType === 'clinicVisit'
                     ? 'border-[#3d3f96] bg-indigo-50 text-[#3d3f96]'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
@@ -1136,7 +1981,8 @@ export default function DoctorReferralDetailPage() {
                     sampleAtHomeCharge: prev.sampleAtHomeCharge || 150
                   }))
                 }
-                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${scheduleForm.collectionMode === 'Scheduled-Later' && scheduleForm.collectionType === 'homeCollection'
+                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${scheduleForm.collectionMode === 'Scheduled-Later' &&
+                    scheduleForm.collectionType === 'homeCollection'
                     ? 'border-[#3d3f96] bg-indigo-50 text-[#3d3f96]'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
@@ -1155,7 +2001,7 @@ export default function DoctorReferralDetailPage() {
                     sampleAtHomeCharge: 0
                   }))
                 }
-                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${scheduleForm.collectionMode === 'Sample-Collected'
+                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${scheduleForm.collectionMode === 'Sample-Collected'
                     ? 'border-purple-600 bg-purple-50 text-purple-700'
                     : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
@@ -1169,198 +2015,331 @@ export default function DoctorReferralDetailPage() {
             {scheduleForm.collectionMode === 'Scheduled-Later' && (
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">Scheduled Date</label>
+                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                    Scheduled Date
+                  </label>
                   <input
                     type="date"
                     required
                     value={scheduleForm.scheduledDate}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, scheduledDate: e.target.value })}
+                    onChange={(e) =>
+                      setScheduleForm({ ...scheduleForm, scheduledDate: e.target.value })
+                    }
                     className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">Time Slot</label>
+                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                    Time Slot
+                  </label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. 09:00 AM - 10:00 AM"
                     value={scheduleForm.scheduledTime}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, scheduledTime: e.target.value })}
+                    onChange={(e) =>
+                      setScheduleForm({ ...scheduleForm, scheduledTime: e.target.value })
+                    }
                     className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
                   />
                 </div>
               </div>
             )}
 
-            {/* PATIENT ADDRESS SECTION (Required for homeCollection) */}
-            {scheduleForm.collectionMode === 'Scheduled-Later' && scheduleForm.collectionType === 'homeCollection' && (
-              <div className="space-y-3 pt-3 border-t border-slate-100">
-                <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-600">
-                  <MapPin size={14} className="text-[#3d3f96]" />
-                  Patient Home Collection Address
+            {/* SAMPLE / VIAL / QUANTITY DETAILS (Only when Collected Now / Sample-Collected) */}
+            {scheduleForm.collectionMode === 'Sample-Collected' && (
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black uppercase tracking-wider text-purple-700 flex items-center gap-1.5">
+                    <Droplet size={14} className="text-purple-700" />
+                    Sample, Vial & Quantity (Required *)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddScheduleSampleRow}
+                    className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus size={13} />
+                    Add Row
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">Contact Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={scheduleForm.address.name}
-                      onChange={(e) =>
-                        setScheduleForm({
-                          ...scheduleForm,
-                          address: { ...scheduleForm.address, name: e.target.value }
-                        })
-                      }
-                      placeholder="Patient or Contact Name"
-                      className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
-                  </div>
+                {scheduleForm.sampleDetails.map((row, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 items-end"
+                  >
+                    <div className="sm:col-span-5">
+                      <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                        Test Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Complete Blood Count (CBC)"
+                        value={row.nameOfTest}
+                        onChange={(e) =>
+                          handleScheduleSampleRowChange(idx, 'nameOfTest', e.target.value)
+                        }
+                        className="w-full text-xs font-bold p-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-purple-600"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">Phone Number</label>
-                    <input
-                      type="text"
-                      required
-                      value={scheduleForm.address.phone}
-                      onChange={(e) =>
-                        setScheduleForm({
-                          ...scheduleForm,
-                          address: { ...scheduleForm.address, phone: e.target.value }
-                        })
-                      }
-                      placeholder="10-digit phone"
-                      className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
-                  </div>
-                </div>
+                    <div className="sm:col-span-4">
+                      <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                        Vial Type *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        list="vial-suggestions"
+                        placeholder="e.g. EDTA (Lavender Top)"
+                        value={row.Vial}
+                        onChange={(e) =>
+                          handleScheduleSampleRowChange(idx, 'Vial', e.target.value)
+                        }
+                        className="w-full text-xs font-bold p-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-purple-600"
+                      />
+                    </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">House / Flat No.</label>
-                    <input
-                      type="text"
-                      required
-                      value={scheduleForm.address.houseNo}
-                      onChange={(e) =>
-                        setScheduleForm({
-                          ...scheduleForm,
-                          address: { ...scheduleForm.address, houseNo: e.target.value }
-                        })
-                      }
-                      placeholder="e.g. Flat 402, Building A"
-                      className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
-                  </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                        Qty *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="3 ml"
+                        value={row.sampleQuantity}
+                        onChange={(e) =>
+                          handleScheduleSampleRowChange(idx, 'sampleQuantity', e.target.value)
+                        }
+                        className="w-full text-xs font-bold p-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-purple-600"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">Sector / Area / Locality</label>
-                    <input
-                      type="text"
-                      value={scheduleForm.address.sector}
-                      onChange={(e) =>
-                        setScheduleForm({
-                          ...scheduleForm,
-                          address: { ...scheduleForm.address, sector: e.target.value }
-                        })
-                      }
-                      placeholder="e.g. Sector 70"
-                      className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
+                    <div className="sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        disabled={scheduleForm.sampleDetails.length <= 1}
+                        onClick={() => handleRemoveScheduleSampleRow(idx)}
+                        className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">Landmark</label>
-                    <input
-                      type="text"
-                      value={scheduleForm.address.landmark}
-                      onChange={(e) =>
-                        setScheduleForm({
-                          ...scheduleForm,
-                          address: { ...scheduleForm.address, landmark: e.target.value }
-                        })
-                      }
-                      placeholder="Near Park"
-                      className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">City</label>
-                    <input
-                      type="text"
-                      required
-                      value={scheduleForm.address.city}
-                      onChange={(e) =>
-                        setScheduleForm({
-                          ...scheduleForm,
-                          address: { ...scheduleForm.address, city: e.target.value }
-                        })
-                      }
-                      placeholder="City"
-                      className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">Pincode</label>
-                    <input
-                      type="text"
-                      required
-                      value={scheduleForm.address.pincode}
-                      onChange={(e) =>
-                        setScheduleForm({
-                          ...scheduleForm,
-                          address: { ...scheduleForm.address, pincode: e.target.value }
-                        })
-                      }
-                      placeholder="6 digits"
-                      className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
-                  </div>
-                </div>
-
-                {/* Home Visit Charge & Phlebotomist */}
-                <div className="grid grid-cols-2 gap-3 pt-2">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                      Home Collection Fee (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={scheduleForm.sampleAtHomeCharge}
-                      onChange={(e) =>
-                        setScheduleForm({ ...scheduleForm, sampleAtHomeCharge: Number(e.target.value) || 0 })
-                      }
-                      className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                      Assign Phlebotomist
-                    </label>
-                    <select
-                      value={scheduleForm.phlebotomistId}
-                      onChange={(e) => setScheduleForm({ ...scheduleForm, phlebotomistId: e.target.value })}
-                      className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
-                    >
-                      <option value="">-- Assign Later --</option>
-                      {phlebotomistsList.map((phleb) => (
-                        <option key={phleb._id} value={phleb._id}>
-                          {phleb.name} ({phleb.vehicleNumber || 'Bike'})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                ))}
               </div>
             )}
+
+            {/* PATIENT ADDRESS SECTION (Required for homeCollection) */}
+            {scheduleForm.collectionMode === 'Scheduled-Later' &&
+              scheduleForm.collectionType === 'homeCollection' && (
+                <div className="space-y-3 pt-3 border-t border-slate-100">
+                  <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-600">
+                    <MapPin size={14} className="text-[#3d3f96]" />
+                    Patient Home Collection Address
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        Contact Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={scheduleForm.address.name}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, name: e.target.value }
+                          })
+                        }
+                        placeholder="Patient or Contact Name"
+                        className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        Phone Number
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={scheduleForm.address.phone}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, phone: e.target.value }
+                          })
+                        }
+                        placeholder="10-digit phone"
+                        className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        House / Flat No.
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={scheduleForm.address.houseNo}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, houseNo: e.target.value }
+                          })
+                        }
+                        placeholder="e.g. Flat 402, Building A"
+                        className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        Sector / Area / Locality
+                      </label>
+                      <input
+                        type="text"
+                        value={scheduleForm.address.sector}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, sector: e.target.value }
+                          })
+                        }
+                        placeholder="e.g. Sector 70"
+                        className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        Landmark
+                      </label>
+                      <input
+                        type="text"
+                        value={scheduleForm.address.landmark}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, landmark: e.target.value }
+                          })
+                        }
+                        placeholder="Near Park"
+                        className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        City
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={scheduleForm.address.city}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, city: e.target.value }
+                          })
+                        }
+                        placeholder="City"
+                        className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        State
+                      </label>
+                      <input
+                        type="text"
+                        value={scheduleForm.address.state}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, state: e.target.value }
+                          })
+                        }
+                        placeholder="State"
+                        className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        Pincode
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={scheduleForm.address.pincode}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            address: { ...scheduleForm.address, pincode: e.target.value }
+                          })
+                        }
+                        placeholder="6 digits"
+                        className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Home Visit Charge & Phlebotomist */}
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        Home Collection Fee (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={scheduleForm.sampleAtHomeCharge}
+                        onChange={(e) =>
+                          setScheduleForm({
+                            ...scheduleForm,
+                            sampleAtHomeCharge: Number(e.target.value) || 0
+                          })
+                        }
+                        className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                        Assign Phlebotomist
+                      </label>
+                      <select
+                        value={scheduleForm.phlebotomistId}
+                        onChange={(e) =>
+                          setScheduleForm({ ...scheduleForm, phlebotomistId: e.target.value })
+                        }
+                        className="w-full text-xs font-bold p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#3d3f96]"
+                      >
+                        <option value="">-- Assign Later --</option>
+                        {phlebotomistsList.map((phleb) => (
+                          <option key={phleb._id} value={phleb._id}>
+                            {phleb.name} ({phleb.vehicleNumber || 'Bike'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
 
             {/* Rapid Report Option */}
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
@@ -1368,7 +2347,9 @@ export default function DoctorReferralDetailPage() {
                 <input
                   type="checkbox"
                   checked={scheduleForm.isRapidReport}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, isRapidReport: e.target.checked })}
+                  onChange={(e) =>
+                    setScheduleForm({ ...scheduleForm, isRapidReport: e.target.checked })
+                  }
                   className="w-4 h-4 text-[#3d3f96] rounded"
                 />
                 <span>Apply Rapid Report Surcharge</span>
@@ -1380,7 +2361,12 @@ export default function DoctorReferralDetailPage() {
                   min="0"
                   placeholder="Fee (₹)"
                   value={scheduleForm.rapidReportCharge}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, rapidReportCharge: Number(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    setScheduleForm({
+                      ...scheduleForm,
+                      rapidReportCharge: Number(e.target.value) || 0
+                    })
+                  }
                   className="w-24 text-xs font-bold p-1.5 rounded-lg border border-slate-200 text-right"
                 />
               )}
@@ -1388,7 +2374,9 @@ export default function DoctorReferralDetailPage() {
 
             {/* Scheduling Remarks */}
             <div>
-              <label className="text-[11px] font-bold text-slate-500 block mb-1">Scheduling Remarks</label>
+              <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                Scheduling Remarks
+              </label>
               <input
                 type="text"
                 placeholder="Remarks for patient or phlebotomist..."
@@ -1413,7 +2401,9 @@ export default function DoctorReferralDetailPage() {
                 className="px-5 py-2 rounded-xl text-xs font-bold bg-[#3d3f96] text-white hover:bg-[#343580] cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
               >
                 {scheduling && <RefreshCw size={13} className="animate-spin" />}
-                Confirm & Save
+                {scheduleForm.collectionMode === 'Sample-Collected'
+                  ? 'Confirm & Mark Collected'
+                  : 'Confirm & Save'}
               </button>
             </div>
           </form>
@@ -1459,6 +2449,154 @@ export default function DoctorReferralDetailPage() {
         </div>
       )}
 
+      {/* --- MODAL 3: VIAL STICKER PREVIEW & PRINT --- */}
+      {isStickerModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[#3d3f96]">
+                <Printer size={20} />
+                <div>
+                  <h3 className="text-base font-black text-slate-900">
+                    Vial Label Stickers Preview
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Compact barcode stickers ready to stick on specimen vials.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsStickerModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Print Options */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  Sticker Label Size
+                </label>
+                <select
+                  value={stickerSize}
+                  onChange={(e) => setStickerSize(e.target.value)}
+                  className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#3d3f96]"
+                >
+                  {Object.entries(STICKER_SIZES).map(([key, val]) => (
+                    <option key={key} value={key}>
+                      {val.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  Copies per Vial
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={stickerCopies}
+                  onChange={(e) =>
+                    setStickerCopies(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
+                  }
+                  className="w-full text-xs font-bold p-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#3d3f96]"
+                />
+              </div>
+            </div>
+
+            {/* Visual Small Sticker Preview Grid */}
+            <div className="flex flex-wrap gap-3 justify-center p-4 rounded-xl bg-slate-100/80 border border-dashed border-slate-300">
+              {stickersToPreview.map((s, idx) => {
+                const age = patient.patientAge || patient.age || '';
+                const gender = patient.gender
+                  ? String(patient.gender).charAt(0).toUpperCase()
+                  : '';
+                const ageGender = [age ? `${age}Y` : '', gender].filter(Boolean).join('/');
+                const bookingId = referralData?.bookingId || 'LAB';
+                const token = referralData?.formattedToken || '';
+
+                return (
+                  <div
+                    key={idx}
+                    className="w-56 bg-white border border-slate-800 rounded-md p-2 text-black shadow-sm flex flex-col justify-between gap-1 font-sans"
+                  >
+                    <div className="flex items-center justify-between text-[9px] font-bold border-b border-black pb-0.5">
+                      <span>
+                        #{bookingId}
+                        {token ? ` • ${token}` : ''}
+                      </span>
+                      <span className="text-[8px]">
+                        {referral.sampleCollectedAt
+                          ? new Date(referral.sampleCollectedAt).toLocaleDateString()
+                          : new Date().toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline justify-between gap-1 text-[10px] font-extrabold">
+                      <span className="truncate">
+                        {patient.patientName || patient.name || 'Patient'}
+                      </span>
+                      {ageGender && <span className="text-[9px] shrink-0">{ageGender}</span>}
+                    </div>
+
+                    <div className="text-[10px] font-bold truncate">
+                      {s.nameOfTest || 'Sample'}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 text-[9px] font-extrabold">
+                      <span className="border border-black px-1 py-0.5 rounded truncate">
+                        {s.Vial || '---'}
+                      </span>
+                      <span className="bg-black text-white px-1.5 py-0.5 rounded shrink-0">
+                        {s.sampleQuantity || '---'}
+                      </span>
+                    </div>
+
+                    <div
+                      className="pt-0.5"
+                      dangerouslySetInnerHTML={{
+                        __html: generateBarcodeSvg(`${bookingId}-${idx + 1}`)
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Footer Controls */}
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <span className="text-[11px] font-semibold text-slate-500">
+                Total stickers to print: <strong>{stickersToPreview.length * stickerCopies}</strong>
+              </span>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsStickerModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintStickers}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[#3d3f96] text-white hover:bg-[#343580] cursor-pointer flex items-center gap-1.5 shadow-sm"
+                >
+                  <Printer size={14} />
+                  Print Sticker(s)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
