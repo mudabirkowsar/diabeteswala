@@ -37,14 +37,24 @@ import { Toaster, toast } from 'react-hot-toast';
 import LabVendorAPI from '../../../../../../services/LabVendorAPI';
 
 const COMMON_VIAL_TYPES = [
-  'EDTA (Lavender Top)',
-  'SST (Yellow Top)',
-  'Plain (Red Top)',
-  'Sodium Fluoride (Grey Top)',
-  'Sodium Citrate (Blue Top)',
-  'Heparin (Green Top)',
-  'Sterile Urine Container',
-  'Sterile Swab / Container'
+  "EDTA (Lavender / Purple Top)",
+  "SST (Gold / Yellow Top)",
+  "Plain (Red Top)",
+  "Sodium Fluoride (Grey Top)",
+  "Sodium Citrate (Light Blue Top)",
+  "ESR (Black Top)",
+  "Heparin (Green Top)",
+  "ACD (Yellow Top)",
+  "Sterile Urine Container",
+  "Sterile Stool Container",
+  "Sterile Sputum Container",
+  "Sterile Swab / VTM Container",
+  "Blood Culture Bottle (Aerobic)",
+  "Blood Culture Bottle (Anaerobic)",
+  "Semen Collection Container",
+  "CSF Collection Tube",
+  "24-Hour Urine Collection Container",
+  "Other",
 ];
 
 const STICKER_SIZES = {
@@ -1029,12 +1039,12 @@ export default function DoctorReferralDetailPage() {
 
             <span
               className={`px-3 py-1 rounded-xl text-xs font-black ${isReportReady
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : isSampleCollected
-                    ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                    : referral.status === 'Scheduled'
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : isSampleCollected
+                  ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                  : referral.status === 'Scheduled'
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                    : 'bg-amber-50 text-amber-700 border border-amber-200'
                 }`}
             >
               Status: {referral.status || 'Sent'}
@@ -1412,8 +1422,8 @@ export default function DoctorReferralDetailPage() {
                           <span>{row.name}</span>
                           <span
                             className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${isPackage
-                                ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                : 'bg-indigo-50 text-[#3d3f96] border-indigo-200'
+                              ? 'bg-purple-50 text-purple-700 border-purple-200'
+                              : 'bg-indigo-50 text-[#3d3f96] border-indigo-200'
                               }`}
                           >
                             {isPackage ? <Package size={9} /> : <FlaskConical size={9} />}
@@ -1495,8 +1505,8 @@ export default function DoctorReferralDetailPage() {
                               handleTestFieldChange(idx, 'testNote', e.target.value)
                             }
                             className={`w-full px-2 py-1 rounded-lg border text-xs focus:outline-none ${!isAvailable
-                                ? 'border-rose-200 bg-rose-50/40 text-[#EB333C] focus:border-[#EB333C]'
-                                : 'border-slate-200 text-slate-700 focus:border-[#3d3f96]'
+                              ? 'border-rose-200 bg-rose-50/40 text-[#EB333C] focus:border-[#EB333C]'
+                              : 'border-slate-200 text-slate-700 focus:border-[#3d3f96]'
                               }`}
                           />
                         )}
@@ -1962,9 +1972,9 @@ export default function DoctorReferralDetailPage() {
                   }))
                 }
                 className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${scheduleForm.collectionMode === 'Scheduled-Later' &&
-                    scheduleForm.collectionType === 'clinicVisit'
-                    ? 'border-[#3d3f96] bg-indigo-50 text-[#3d3f96]'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  scheduleForm.collectionType === 'clinicVisit'
+                  ? 'border-[#3d3f96] bg-indigo-50 text-[#3d3f96]'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
               >
                 <Building2 size={16} />
@@ -1982,9 +1992,9 @@ export default function DoctorReferralDetailPage() {
                   }))
                 }
                 className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${scheduleForm.collectionMode === 'Scheduled-Later' &&
-                    scheduleForm.collectionType === 'homeCollection'
-                    ? 'border-[#3d3f96] bg-indigo-50 text-[#3d3f96]'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  scheduleForm.collectionType === 'homeCollection'
+                  ? 'border-[#3d3f96] bg-indigo-50 text-[#3d3f96]'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
               >
                 <Home size={16} />
@@ -2002,8 +2012,8 @@ export default function DoctorReferralDetailPage() {
                   }))
                 }
                 className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${scheduleForm.collectionMode === 'Sample-Collected'
-                    ? 'border-purple-600 bg-purple-50 text-purple-700'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  ? 'border-purple-600 bg-purple-50 text-purple-700'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
               >
                 <FlaskConical size={16} />

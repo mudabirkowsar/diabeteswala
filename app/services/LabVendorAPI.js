@@ -439,6 +439,12 @@ const LabVendorAPI = {
     },
 
 
+    markLabSampleCollected: async (orderId, payload = {}) => {
+        const response = await authApi.patch(`/provider/labs/sample-collected/${orderId}`, payload);
+        return response.data;
+    },
+
+
     // ==========================================
     // STAGE 2: PHLEBOTOMIST FLEET & ASSIGNMENT
     // ==========================================
@@ -474,6 +480,41 @@ const LabVendorAPI = {
         const response = await authApi.get(`/provider/labs/phlebotomist-detail/${phlebotomistId}`);
         return response.data;
     },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
