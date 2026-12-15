@@ -428,7 +428,6 @@ const LabVendorAPI = {
         });
         return response.data;
     },
-
     // Convenience helper: Reject an order with mandatory reason
     rejectLabOrder: async (orderId, reason) => {
         const response = await authApi.patch(`/provider/labs/order-action/${orderId}`, {
@@ -438,11 +437,15 @@ const LabVendorAPI = {
         return response.data;
     },
 
-
     markLabSampleCollected: async (orderId, payload = {}) => {
         const response = await authApi.patch(`/provider/labs/sample-collected/${orderId}`, payload);
         return response.data;
     },
+    markLabReportReady: async (orderId, payload = { reportIsReady: true }) => {
+        const response = await authApi.patch(`/provider/labs/report-ready/${orderId}`, payload);
+        return response.data;
+    },
+
 
 
     // ==========================================

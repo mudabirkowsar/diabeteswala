@@ -29,6 +29,7 @@ import {
   Trash2,
   Droplet,
   Printer,
+  ScanLine,
 } from "lucide-react";
 import { toast, Toaster } from "react-hot-toast";
 
@@ -112,6 +113,7 @@ export default function OrderDetailPage() {
 
   // --- VISIT LAB SAMPLE COLLECTION STATES ---
   const [showSampleModal, setShowSampleModal] = useState(false);
+  const [sampleCollectionMode, setSampleCollectionMode] = useState("with-sample"); // 'with-sample' | 'no-sample'
   const [sampleRows, setSampleRows] = useState([]);
   const [sampleOtp, setSampleOtp] = useState("");
   const [sampleLoading, setSampleLoading] = useState(false);
@@ -224,19 +226,34 @@ export default function OrderDetailPage() {
   // VISIT LAB: OPEN SAMPLE COLLECTION MODAL
   // ==========================================
   const openSampleCollectionModal = () => {
-    const initialTests =
-      order?.items?.tests?.map((t) => ({
-        nameOfTest: t.nameOfTest || t.name || t.testId?.testName || "",
-        Vial: t.Vial || "",
-        sampleQuantity: t.sampleQuantity || "",
-      })) || [];
+    const orderTests = order?.items?.tests || [];
+    const orderPackages = order?.items?.packages || [];
 
-    const initialPackages =
-      order?.items?.packages?.map((p) => ({
-        nameOfTest: p.name || "",
-        Vial: "",
-        sampleQuantity: "",
-      })) || [];
+    // Auto-detect if all tests are imaging / scan / non-sample tests (e.g. CT Scan, MRI, X-Ray)
+    const allImagingOrNoSample =
+      orderTests.length > 0 &&
+      orderPackages.length === 0 &&
+      orderTests.every((t) => {
+        const text = `${t.name || ""} ${t.testId?.testName || ""} ${t.testId?.mainCategory || ""
+          } ${t.testId?.sampleType || ""}`.toLowerCase();
+        return /\b(ct|mri|x-?ray|ultrasound|usg|ecg|ekg|echo|pet|dexa|mammograph|sonograph|radiology|imaging|scan|none|no sample)\b/i.test(
+          text
+        );
+      });
+
+    setSampleCollectionMode(allImagingOrNoSample ? "no-sample" : "with-sample");
+
+    const initialTests = orderTests.map((t) => ({
+      nameOfTest: t.nameOfTest || t.name || t.testId?.testName || "",
+      Vial: t.Vial || "",
+      sampleQuantity: t.sampleQuantity || "",
+    }));
+
+    const initialPackages = orderPackages.map((p) => ({
+      nameOfTest: p.name || "",
+      Vial: "",
+      sampleQuantity: "",
+    }));
 
     const combined = [...initialTests, ...initialPackages];
     setSampleRows(
@@ -274,46 +291,54 @@ export default function OrderDetailPage() {
   const handleMarkSampleCollected = async (e) => {
     e.preventDefault();
 
-    const cleanedRows = sampleRows.map((r) => ({
-      nameOfTest: (r.nameOfTest || "").trim(),
-      Vial: (r.Vial || "").trim(),
-      sampleQuantity: (r.sampleQuantity || "").trim(),
-    }));
+    const payload = {
+      collectionType: order.collectionType || "Visit Lab",
+    };
 
-    for (let i = 0; i < cleanedRows.length; i++) {
-      const row = cleanedRows[i];
-      if (!row.nameOfTest || !row.Vial || !row.sampleQuantity) {
-        toast.error(
-          `Specimen #${i + 1}: Test Name, Vial Type, and Sample Quantity are all required.`
-        );
-        return;
+    if (sampleCollectionMode === "with-sample") {
+      const cleanedRows = sampleRows.map((r) => ({
+        nameOfTest: (r.nameOfTest || "").trim(),
+        Vial: (r.Vial || "").trim(),
+        sampleQuantity: (r.sampleQuantity || "").trim(),
+      }));
+
+      for (let i = 0; i < cleanedRows.length; i++) {
+        const row = cleanedRows[i];
+        if (!row.nameOfTest || !row.Vial || !row.sampleQuantity) {
+          toast.error(
+            `Specimen #${i + 1}: Test Name, Vial Type, and Sample Quantity are all required.`
+          );
+          return;
+        }
       }
+
+      payload.sampleDetails = cleanedRows;
+      payload.nameOfTest = cleanedRows.map((r) => r.nameOfTest).join(", ");
+      payload.Vial = cleanedRows.map((r) => r.Vial).join(", ");
+      payload.sampleQuantity = cleanedRows.map((r) => r.sampleQuantity).join(", ");
+    }
+
+    if (sampleOtp.trim()) {
+      payload.otp = sampleOtp.trim();
     }
 
     setSampleLoading(true);
     try {
-      const payload = {
-        collectionType: order.collectionType || "Visit Lab",
-        sampleDetails: cleanedRows,
-        nameOfTest: cleanedRows.map((r) => r.nameOfTest).join(", "),
-        Vial: cleanedRows.map((r) => r.Vial).join(", "),
-        sampleQuantity: cleanedRows.map((r) => r.sampleQuantity).join(", "),
-      };
-
-      if (sampleOtp.trim()) {
-        payload.otp = sampleOtp.trim();
-      }
-
       const res = await LabVendorAPI.markLabSampleCollected(order._id || orderId, payload);
       if (res && res.success) {
-        toast.success(res.message || "Sample marked as collected!");
+        toast.success(
+          res.message ||
+          (sampleCollectionMode === "no-sample"
+            ? "Order marked complete without physical sample!"
+            : "Sample marked as collected!")
+        );
         setShowSampleModal(false);
         fetchOrderDetails();
       } else {
-        toast.error(res?.message || "Failed to mark sample collected.");
+        toast.error(res?.message || "Failed to update collection status.");
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Error marking sample collected.");
+      toast.error(err.response?.data?.message || "Error updating sample collection.");
     } finally {
       setSampleLoading(false);
     }
@@ -660,7 +685,7 @@ export default function OrderDetailPage() {
     { label: "Order Booked", time: order.createdAt, show: true },
     { label: "Phlebotomist Dispatched", time: order.startedAt, show: isHomeCollection },
     { label: "Phlebotomist Arrived", time: order.arrivedAt, show: isHomeCollection },
-    { label: "Sample Collected", time: order.collectedAt, show: true },
+    { label: "Sample / Check-in Completed", time: order.collectedAt, show: true },
     { label: "Transit to Lab Started", time: order.sampleTransitStartedAt, show: isHomeCollection },
     {
       label: "Sample Delivered to Lab",
@@ -670,7 +695,7 @@ export default function OrderDetailPage() {
   ].filter((step) => step.show);
 
   return (
-    <main className="min-h-screen max-w-7xl mx-auto bg-slate-50 font-sans">
+    <main className="min-h-screen max-w-8xl mx-auto bg-slate-50 font-sans">
       <Toaster position="top-right" />
 
       {/* Shared Vial Datalist */}
@@ -829,18 +854,18 @@ export default function OrderDetailPage() {
             </div>
           )}
 
-          {/* 1B. VISIT LAB: WALK-IN SAMPLE COLLECTION (NO DRIVER) */}
+          {/* 1B. VISIT LAB: WALK-IN SAMPLE / PROCEDURE COMPLETION (NO DRIVER) */}
           {isVisitLab && (
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                 <div>
                   <h2 className="text-sm font-black uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                    <FlaskConical size={16} className="text-[#3d3f96]" /> Walk-In Lab Sample
-                    Collection
+                    <FlaskConical size={16} className="text-[#3d3f96]" /> Walk-In Lab Sample /
+                    Check-in
                   </h2>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Patient will visit the lab directly. Mark sample collected once specimen draw is
-                    completed at your center.
+                    Patient will visit the lab directly. Record sample vials or confirm without
+                    sample for scans (CT Scan, MRI, X-Ray).
                   </p>
                 </div>
 
@@ -859,10 +884,14 @@ export default function OrderDetailPage() {
                   <div className="flex items-center gap-2.5">
                     <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
                     <div>
-                      <span className="font-bold block">Sample Collected at Lab</span>
+                      <span className="font-bold block">
+                        {displayedSamples.length > 0
+                          ? "Sample Collected at Lab"
+                          : "Visit / Procedure Completed at Lab (No Physical Sample)"}
+                      </span>
                       {order.collectedAt && (
                         <span className="text-[11px] text-emerald-700">
-                          Collected on {formatDateTime(order.collectedAt)}
+                          Completed on {formatDateTime(order.collectedAt)}
                         </span>
                       )}
                     </div>
@@ -874,7 +903,7 @@ export default function OrderDetailPage() {
               ) : order.status === "Pending" ? (
                 <div className="p-3.5 bg-amber-50/70 border border-amber-200/70 rounded-2xl text-xs text-amber-800 flex items-center gap-2">
                   <AlertCircle size={16} className="text-amber-600 shrink-0" />
-                  <span>Confirm this order first before marking walk-in sample collection.</span>
+                  <span>Confirm this order first before marking walk-in completion.</span>
                 </div>
               ) : ["Cancelled", "Rejected"].includes(order.status) ? (
                 <div className="p-3.5 bg-rose-50/70 border border-rose-200/70 rounded-2xl text-xs text-rose-700 flex items-center gap-2">
@@ -885,8 +914,8 @@ export default function OrderDetailPage() {
                 <div className="p-3.5 bg-sky-50/70 border border-sky-200/70 rounded-2xl text-xs text-sky-800 flex items-center gap-2">
                   <Building2 size={16} className="text-sky-600 shrink-0" />
                   <span>
-                    Awaiting patient walk-in. Click <strong>Mark Sample Collected</strong> once you
-                    collect the specimen.
+                    Awaiting patient walk-in. Click <strong>Mark Sample Collected</strong> when the
+                    patient arrives (supports both sample vials and no-sample scans).
                   </span>
                 </div>
               )}
@@ -894,7 +923,7 @@ export default function OrderDetailPage() {
           )}
 
           {/* 1C. COLLECTED SAMPLE & VIAL SUMMARY CARD + PRINT VIAL STICKERS */}
-          {(isSampleAlreadyCollected || displayedSamples.length > 0) && (
+          {displayedSamples.length > 0 && (
             <div className="bg-purple-50/40 border border-purple-200 rounded-3xl p-5 space-y-3 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -916,50 +945,46 @@ export default function OrderDetailPage() {
                   </div>
                 </div>
 
-                {displayedSamples.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenStickerModal(displayedSamples)}
-                    className="px-3.5 py-2 bg-[#3d3f96] hover:bg-[#2d2f75] text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer self-start sm:self-auto"
-                  >
-                    <Printer size={13} />
-                    Print Vial Stickers
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => handleOpenStickerModal(displayedSamples)}
+                  className="px-3.5 py-2 bg-[#3d3f96] hover:bg-[#2d2f75] text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer self-start sm:self-auto"
+                >
+                  <Printer size={13} />
+                  Print Vial Stickers
+                </button>
               </div>
 
-              {displayedSamples.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {displayedSamples.map((s, idx) => (
-                    <div
-                      key={s._id || idx}
-                      className="bg-white rounded-2xl p-3 border border-purple-100 text-xs space-y-1.5 shadow-2xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="font-black text-slate-800 truncate">
-                          {s.nameOfTest || "Sample"}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenStickerModal([s])}
-                          title="Print sticker for this vial"
-                          className="p-1 rounded-lg text-[#3d3f96] hover:bg-indigo-50 cursor-pointer shrink-0"
-                        >
-                          <Printer size={13} />
-                        </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {displayedSamples.map((s, idx) => (
+                  <div
+                    key={s._id || idx}
+                    className="bg-white rounded-2xl p-3 border border-purple-100 text-xs space-y-1.5 shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-black text-slate-800 truncate">
+                        {s.nameOfTest || "Sample"}
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
-                        <span className="truncate">
-                          Vial: <strong className="text-purple-700">{s.Vial || "---"}</strong>
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold border border-purple-100 shrink-0">
-                          {s.sampleQuantity || "---"}
-                        </span>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenStickerModal([s])}
+                        title="Print sticker for this vial"
+                        className="p-1 rounded-lg text-[#3d3f96] hover:bg-indigo-50 cursor-pointer shrink-0"
+                      >
+                        <Printer size={13} />
+                      </button>
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                      <span className="truncate">
+                        Vial: <strong className="text-purple-700">{s.Vial || "---"}</strong>
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold border border-purple-100 shrink-0">
+                        {s.sampleQuantity || "---"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1399,10 +1424,11 @@ export default function OrderDetailPage() {
                 <FlaskConical size={20} />
                 <div>
                   <h3 className="text-sm font-black text-slate-900">
-                    Mark Sample Collected (Visit Lab)
+                    Visit Lab Collection / Check-In
                   </h3>
                   <p className="text-[11px] text-slate-500 font-medium">
-                    Fill in Test Name, Vial / Tube Type & Sample Quantity for {order.bookingId}
+                    Choose whether this test requires physical specimen vials or not (e.g., CT
+                    Scan) for {order.bookingId}
                   </p>
                 </div>
               </div>
@@ -1415,86 +1441,155 @@ export default function OrderDetailPage() {
             </div>
 
             <form onSubmit={handleMarkSampleCollected} className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-slate-600">
-                  Specimen / Vial Breakdown *
-                </span>
+              {/* COLLECTION METHOD TOGGLE: WITH SAMPLE VS NO PHYSICAL SAMPLE */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={addSampleRow}
-                  className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  onClick={() => setSampleCollectionMode("with-sample")}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${sampleCollectionMode === "with-sample"
+                      ? "border-purple-600 bg-purple-50/70 text-purple-900 ring-1 ring-purple-600/20"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
                 >
-                  <Plus size={13} /> Add Sample / Vial
+                  <Droplet
+                    size={16}
+                    className={
+                      sampleCollectionMode === "with-sample"
+                        ? "text-purple-700 shrink-0 mt-0.5"
+                        : "text-slate-400 shrink-0 mt-0.5"
+                    }
+                  />
+                  <div>
+                    <span className="text-xs font-black block">Sample / Vial Collected</span>
+                    <span className="text-[10px] text-slate-500 font-medium">
+                      Pathology tests (Blood, Urine, Swab, etc.)
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSampleCollectionMode("no-sample")}
+                  className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${sampleCollectionMode === "no-sample"
+                      ? "border-[#3d3f96] bg-indigo-50/70 text-slate-900 ring-1 ring-[#3d3f96]/20"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                >
+                  <ScanLine
+                    size={16}
+                    className={
+                      sampleCollectionMode === "no-sample"
+                        ? "text-[#3d3f96] shrink-0 mt-0.5"
+                        : "text-slate-400 shrink-0 mt-0.5"
+                    }
+                  />
+                  <div>
+                    <span className="text-xs font-black block">No Sample Needed (Scan)</span>
+                    <span className="text-[10px] text-slate-500 font-medium">
+                      CT Scan, MRI, X-Ray, Ultrasound, ECG, etc.
+                    </span>
+                  </div>
                 </button>
               </div>
 
-              <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
-                {sampleRows.map((row, index) => (
-                  <div
-                    key={index}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-slate-50 rounded-2xl border border-slate-200/80 items-end"
-                  >
-                    <div className="sm:col-span-5">
-                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                        Test / Sample Name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Complete Blood Count (CBC)"
-                        value={row.nameOfTest}
-                        onChange={(e) =>
-                          handleSampleRowChange(index, "nameOfTest", e.target.value)
-                        }
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-purple-600"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-4">
-                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                        Vial / Tube Type *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        list="vial-suggestions"
-                        placeholder="e.g. EDTA (Lavender Top)"
-                        value={row.Vial}
-                        onChange={(e) => handleSampleRowChange(index, "Vial", e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-purple-600"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                        Quantity *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. 3 ml"
-                        value={row.sampleQuantity}
-                        onChange={(e) =>
-                          handleSampleRowChange(index, "sampleQuantity", e.target.value)
-                        }
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-purple-600"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-1 flex justify-end">
-                      <button
-                        type="button"
-                        disabled={sampleRows.length <= 1}
-                        onClick={() => removeSampleRow(index)}
-                        className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                        title="Remove row"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
+              {/* CONDITIONAL BODY BASED ON SELECTED METHOD */}
+              {sampleCollectionMode === "with-sample" ? (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-600">
+                      Specimen / Vial Breakdown *
+                    </span>
+                    <button
+                      type="button"
+                      onClick={addSampleRow}
+                      className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus size={13} /> Add Sample / Vial
+                    </button>
                   </div>
-                ))}
-              </div>
+
+                  <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
+                    {sampleRows.map((row, index) => (
+                      <div
+                        key={index}
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-slate-50 rounded-2xl border border-slate-200/80 items-end"
+                      >
+                        <div className="sm:col-span-5">
+                          <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                            Test / Sample Name *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Complete Blood Count (CBC)"
+                            value={row.nameOfTest}
+                            onChange={(e) =>
+                              handleSampleRowChange(index, "nameOfTest", e.target.value)
+                            }
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-purple-600"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-4">
+                          <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                            Vial / Tube Type *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            list="vial-suggestions"
+                            placeholder="e.g. EDTA (Lavender Top)"
+                            value={row.Vial}
+                            onChange={(e) => handleSampleRowChange(index, "Vial", e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-purple-600"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                            Quantity *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. 3 ml"
+                            value={row.sampleQuantity}
+                            onChange={(e) =>
+                              handleSampleRowChange(index, "sampleQuantity", e.target.value)
+                            }
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-purple-600"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-1 flex justify-end">
+                          <button
+                            type="button"
+                            disabled={sampleRows.length <= 1}
+                            onClick={() => removeSampleRow(index)}
+                            className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            title="Remove row"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="p-4 bg-indigo-50/60 border border-indigo-200/80 rounded-2xl text-xs text-slate-700 flex items-start gap-2.5">
+                  <ScanLine size={18} className="text-[#3d3f96] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      Proceed without physical sample / vial entry
+                    </p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Suitable for imaging and scan appointments like CT Scan, MRI, X-Ray, or
+                      Ultrasound where no blood/urine vial is collected.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Optional Walk-in OTP */}
               <div className="pt-2 border-t border-slate-100">
@@ -1522,12 +1617,19 @@ export default function OrderDetailPage() {
                 <button
                   type="submit"
                   disabled={sampleLoading}
-                  className="px-5 py-2 bg-purple-700 hover:bg-purple-800 font-bold rounded-xl text-xs text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className={`px-5 py-2 font-bold rounded-xl text-xs text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${sampleCollectionMode === "no-sample"
+                      ? "bg-[#3d3f96] hover:bg-[#2d2f75]"
+                      : "bg-purple-700 hover:bg-purple-800"
+                    }`}
                 >
                   {sampleLoading ? (
                     <Loader2 size={14} className="animate-spin" />
                   ) : (
-                    <span>Confirm & Mark Sample Collected</span>
+                    <span>
+                      {sampleCollectionMode === "no-sample"
+                        ? "Confirm Check-In (No Sample)"
+                        : "Confirm & Mark Sample Collected"}
+                    </span>
                   )}
                 </button>
               </div>
