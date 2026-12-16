@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -35,7 +36,14 @@ import {
   ArrowRightLeft,
   LogOut,
   Wallet,
-  CheckCheck
+  CheckCheck,
+  Activity,
+  Pill,
+  FlaskConical,
+  Mail,
+  Shield,
+  ClipboardList,
+  Users
 } from 'lucide-react';
 
 import ClinicAPI from '../../../../../../services/ClinicAPI';
@@ -438,10 +446,25 @@ export default function AppointmentDetailPage() {
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-mono tracking-wider">
                 {dossier?.bookingId || appointmentParamId}
               </h1>
+              {dossier?._id && (
+                <span className="text-[10px] font-mono text-slate-400 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-lg">
+                  ID: {dossier._id}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 font-bold">
               360-Degree Patient Admission &amp; Medical Consultation File
             </p>
+            {dossier && (
+              <div className="flex items-center gap-3 flex-wrap text-[11px] text-slate-400 font-mono pt-0.5">
+                {dossier.createdAt && (
+                  <span>Created: {new Date(dossier.createdAt).toLocaleString()}</span>
+                )}
+                {dossier.updatedAt && (
+                  <span>&bull; Updated: {new Date(dossier.updatedAt).toLocaleString()}</span>
+                )}
+              </div>
+            )}
           </div>
 
           {dossier && (
@@ -535,30 +558,100 @@ export default function AppointmentDetailPage() {
             )}
 
             {/* Top Status & Lifecycle Banner */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-slate-500">Category:</span>
-                <span className="font-black text-slate-900 uppercase bg-white px-2.5 py-1 rounded-lg border border-slate-200">
-                  {dossier.bookingType || "Admission"}
-                </span>
-                <span className="font-bold text-slate-500">• Mode:</span>
-                <span className="font-bold text-[#3d3f96] bg-indigo-50/60 px-2 py-0.5 rounded">
-                  {dossier.consultationType || "Clinic Visit"}
-                </span>
+            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/70 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-slate-500">Category:</span>
+                  <span className="font-black text-slate-900 uppercase bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                    {dossier.bookingType || "Admission"}
+                  </span>
+                  <span className="font-bold text-slate-500">• Mode:</span>
+                  <span className="font-bold text-[#3d3f96] bg-indigo-50/60 px-2 py-0.5 rounded">
+                    {dossier.consultationType || "Clinic Visit"}
+                  </span>
+                  {dossier.bedBookingType && (
+                    <>
+                      <span className="font-bold text-slate-500">• Bed Type:</span>
+                      <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                        {dossier.bedBookingType}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-slate-500">Method:</span>
+                  <span className="font-bold text-slate-800 font-mono bg-white px-2 py-0.5 rounded border border-slate-200">
+                    {dossier.paymentMethod || dossier.paymentDetails?.method || "Online"}
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-500">Method:</span>
-                <span className="font-bold text-slate-800 font-mono bg-white px-2 py-0.5 rounded border border-slate-200">
-                  {dossier.paymentMethod || "Online"}
-                </span>
+              {/* Schedule, Token, Reschedule & Hold Metadata */}
+              <div className="pt-2.5 border-t border-slate-200/70 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Appt Date</span>
+                  <span className="font-bold text-slate-800 flex items-center gap-1 mt-0.5">
+                    <Calendar size={12} className="text-[#3d3f96]" />
+                    {dossier.appointmentDate ? new Date(dossier.appointmentDate).toLocaleDateString() : 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Time Slot</span>
+                  <span className="font-bold text-slate-800 flex items-center gap-1 mt-0.5">
+                    <Clock size={12} className="text-[#3d3f96]" />
+                    {dossier.appointmentTime || 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Token / Room</span>
+                  <span className="font-mono font-bold text-slate-800 block mt-0.5">
+                    {dossier.formattedToken || dossier.tokenNumber || '—'} {dossier.opdRoomNumber ? `(${dossier.opdRoomNumber})` : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Token Interval / Skips</span>
+                  <span className="font-mono font-bold text-slate-700 block mt-0.5">
+                    {dossier.tokenIntervalMinutes ?? 15} mins &bull; Skips: {dossier.tokenSkipCount ?? 0} {dossier.isTokenSkipped ? '(Skipped)' : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Reschedules / Cancels</span>
+                  <span className="font-mono font-bold text-slate-700 block mt-0.5">
+                    {dossier.rescheduleCount ?? 0} Resched &bull; {dossier.cancellationCount ?? 0} Cancel
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Hold Window</span>
+                  <span className="font-mono font-bold text-slate-700 block mt-0.5">
+                    {dossier.admissionHoldMinutes ?? 30} mins
+                  </span>
+                </div>
               </div>
+
+              {(dossier.rescheduleReason || dossier.tokenSkipReason || dossier.admissionHoldExpiresAt) && (
+                <div className="pt-2 border-t border-slate-200/70 flex flex-wrap gap-4 text-[11px] text-slate-600">
+                  {dossier.rescheduleReason && (
+                    <span><strong>Reschedule Reason:</strong> {dossier.rescheduleReason}</span>
+                  )}
+                  {dossier.tokenSkipReason && (
+                    <span><strong>Token Skip Reason:</strong> {dossier.tokenSkipReason}</span>
+                  )}
+                  {dossier.tokenSkippedAt && (
+                    <span><strong>Skipped At:</strong> {new Date(dossier.tokenSkippedAt).toLocaleString()}</span>
+                  )}
+                  {dossier.admissionHoldExpiresAt && (
+                    <span><strong>Hold Expires:</strong> {new Date(dossier.admissionHoldExpiresAt).toLocaleString()}</span>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* 1. Patient Profile Card */}
+            {/* 1. Patient Profile & Account Holder Card */}
             {(() => {
               const primaryPatient = dossier.patients?.[0] || {};
               const user = dossier.userId || {};
+              const allPatients = Array.isArray(dossier.patients) ? dossier.patients : [];
 
               return (
                 <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
@@ -566,7 +659,7 @@ export default function AppointmentDetailPage() {
                     <div className="flex items-center gap-2 text-[#3d3f96]">
                       <User size={18} />
                       <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
-                        Patient Profile
+                        Patient Profile &amp; Account Holder
                       </h4>
                     </div>
                     <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">
@@ -584,7 +677,7 @@ export default function AppointmentDetailPage() {
                     <div>
                       <span className="text-[10px] font-bold text-slate-400 uppercase block">Age / Gender</span>
                       <span className="text-slate-800 font-bold block mt-0.5">
-                        {primaryPatient.patientAge || '30'} Yrs • {primaryPatient.gender || user.gender || 'Male'}
+                        {primaryPatient.patientAge ?? '30'} Yrs • {primaryPatient.gender || user.gender || 'Male'}
                       </span>
                     </div>
                     <div>
@@ -594,6 +687,84 @@ export default function AppointmentDetailPage() {
                       </span>
                     </div>
                   </div>
+
+                  {/* Account Holder (userId) Full Details */}
+                  {user && (user._id || user.name || user.email) && (
+                    <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs">
+                      <div className="flex items-center gap-3">
+                        {user.profilePic && (
+                          <img
+                            src={getMediaUrl(user.profilePic)}
+                            alt={user.name || "User"}
+                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                        )}
+                        <div>
+                          <span className="text-[10px] font-black uppercase text-slate-400 block">Booked By (User Account)</span>
+                          <div className="font-bold text-slate-900">
+                            {user.name} <span className="font-mono text-[10px] text-slate-400">({user._id})</span>
+                          </div>
+                          <div className="flex items-center gap-3 flex-wrap text-[11px] text-slate-600 mt-0.5">
+                            {user.email && (
+                              <span className="inline-flex items-center gap-1">
+                                <Mail size={11} className="text-slate-400" /> {user.email}
+                              </span>
+                            )}
+                            {user.dob && (
+                              <span>DOB: {new Date(user.dob).toLocaleDateString()}</span>
+                            )}
+                            {user.gender && <span>Gender: {user.gender}</span>}
+                          </div>
+                        </div>
+                      </div>
+
+                      {dossier.address && (
+                        <div className="text-right">
+                          <span className="text-[10px] font-black uppercase text-slate-400 block">Address Type</span>
+                          <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mt-0.5">
+                            <Home size={11} className="text-[#3d3f96]" />
+                            {dossier.address.addressType || "Home"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Full Patients List (if multiple or to show exact patient metadata) */}
+                  {allPatients.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                        Registered Patient(s) ({allPatients.length})
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {allPatients.map((p, idx) => (
+                          <div
+                            key={p._id || idx}
+                            className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between gap-2"
+                          >
+                            <div>
+                              <div className="font-black text-slate-900 flex items-center gap-2">
+                                <span>{p.patientName}</span>
+                                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                                  {p.relation || "SELF"}
+                                </span>
+                                {p.isMainUser && (
+                                  <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-[#3d3f96]">
+                                    Main User
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                                Age: {p.patientAge} &bull; Gender: {p.gender}
+                                {p.reasonForVisit ? ` • Reason: ${p.reasonForVisit}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {(dossier.bookingReason || primaryPatient.reasonForVisit) && (
                     <div className="pt-2 border-t border-slate-50 space-y-1.5">
@@ -641,41 +812,83 @@ export default function AppointmentDetailPage() {
               </div>
 
               {hasAssignedDoctor && currentAttendingDoc ? (
-                <div className="flex items-center justify-between flex-wrap gap-4">
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden shrink-0">
-                      <img
-                        src={getMediaUrl(currentAttendingDoc.profileImage) || DOC_PLACEHOLDER}
-                        alt={currentAttendingDoc.name || "Doctor"}
-                        className="w-full h-full object-cover"
-                        onError={(e) => { e.target.src = DOC_PLACEHOLDER; }}
-                      />
-                    </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <h5 className="text-sm font-black text-slate-900 truncate">
-                          {currentAttendingDoc.name}
-                        </h5>
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100">
-                          {currentAttendingDoc.dutyStatus || "On Duty"}
-                        </span>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden shrink-0">
+                        <img
+                          src={getMediaUrl(currentAttendingDoc.profileImage) || DOC_PLACEHOLDER}
+                          alt={currentAttendingDoc.name || "Doctor"}
+                          className="w-full h-full object-cover"
+                          onError={(e) => { e.target.src = DOC_PLACEHOLDER; }}
+                        />
                       </div>
-                      <p className="text-xs font-bold text-[#3d3f96] truncate">
-                        {currentAttendingDoc.speciality} {currentAttendingDoc.qualification ? `(${currentAttendingDoc.qualification})` : ''}
-                      </p>
-                      {currentAttendingDoc.phone && (
-                        <p className="text-[11px] text-slate-400 font-mono flex items-center gap-1">
-                          <Phone size={11} /> {currentAttendingDoc.phone}
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h5 className="text-sm font-black text-slate-900 truncate">
+                            {currentAttendingDoc.name}
+                          </h5>
+                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100">
+                            {currentAttendingDoc.dutyStatus || "On Duty"}
+                          </span>
+                          {dossier.doctorAcceptanceStatus && (
+                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-indigo-50 text-[#3d3f96] border border-indigo-100">
+                              {dossier.doctorAcceptanceStatus}
+                            </span>
+                          )}
+                          {dossier.isDoctorSelectedAlready && (
+                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100">
+                              Pre-Selected by Patient
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-bold text-[#3d3f96] truncate">
+                          {currentAttendingDoc.speciality} {currentAttendingDoc.qualification ? `(${currentAttendingDoc.qualification})` : ''}
+                          {currentAttendingDoc.experienceYears ? ` • ${currentAttendingDoc.experienceYears} Yrs Exp` : ''}
                         </p>
+                        {currentAttendingDoc.phone && (
+                          <p className="text-[11px] text-slate-400 font-mono flex items-center gap-1">
+                            <Phone size={11} /> {currentAttendingDoc.phone}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Consultation Fee</span>
+                      <strong className="text-sm font-mono font-black text-slate-900 block mt-0.5">
+                        ₹{currentAttendingDoc.fees?.clinic || currentAttendingDoc.fees?.online || 900}
+                      </strong>
+                      {currentAttendingDoc.fees && (
+                        <span className="text-[10px] font-mono text-slate-400 block">
+                          Clinic: ₹{currentAttendingDoc.fees.clinic ?? 0} &bull; Online: ₹{currentAttendingDoc.fees.online ?? 0} &bull; Home: ₹{currentAttendingDoc.fees.home ?? 0}
+                        </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Consultation Fee</span>
-                    <strong className="text-sm font-mono font-black text-slate-900 block mt-0.5">
-                      ₹{currentAttendingDoc.fees?.clinic || currentAttendingDoc.fees?.online || 900}
-                    </strong>
+                  {/* Doctor Response & Metadata Row */}
+                  <div className="pt-3 border-t border-slate-50 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Doctor Responded At</span>
+                      <span className="font-mono text-slate-700 font-bold block mt-0.5">
+                        {dossier.doctorRespondedAt ? new Date(dossier.doctorRespondedAt).toLocaleString() : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Languages</span>
+                      <span className="text-slate-700 font-bold block mt-0.5">
+                        {Array.isArray(currentAttendingDoc.languages) && currentAttendingDoc.languages.length > 0
+                          ? currentAttendingDoc.languages.join(', ')
+                          : 'Standard'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Rejection / Pending Info</span>
+                      <span className="text-slate-700 font-bold block mt-0.5">
+                        {dossier.doctorRejectionReason || (dossier.pendingDoctorId ? `Pending: ${dossier.pendingDoctorId}` : 'None')}
+                      </span>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -707,8 +920,75 @@ export default function AppointmentDetailPage() {
               )}
             </div>
 
+            {/* 2B. Clinic Facility & Case Linkages Card */}
+            {(dossier.clinicId || dossier.prescriptionId || dossier.opdAppointmentId || dossier.ambulanceId || dossier.isReferredCase) && (
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
+                  <div className="flex items-center gap-2 text-[#3d3f96]">
+                    <Building2 size={18} />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                      Facility &amp; Case References
+                    </h4>
+                  </div>
+                  {dossier.isReferredCase && (
+                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-100">
+                      Referred Case
+                    </span>
+                  )}
+                </div>
+
+                {dossier.clinicId && typeof dossier.clinicId === 'object' && (
+                  <div className="flex items-center gap-4 flex-wrap">
+                    {dossier.clinicId.image && (
+                      <img
+                        src={getMediaUrl(dossier.clinicId.image)}
+                        alt={dossier.clinicId.clinicName || dossier.clinicId.name}
+                        className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    )}
+                    <div className="space-y-0.5 text-xs">
+                      <h5 className="text-sm font-black text-slate-900">
+                        {dossier.clinicId.clinicName || dossier.clinicId.name}
+                      </h5>
+                      <p className="text-slate-600 font-medium flex items-center gap-1">
+                        <MapPin size={12} className="text-[#3d3f96]" />
+                        {[dossier.clinicId.address, dossier.clinicId.city, dossier.clinicId.state].filter(Boolean).join(', ')}
+                      </p>
+                      <p className="text-[11px] text-slate-400 font-mono">
+                        Contact Person: {dossier.clinicId.name} &bull; Clinic ID: {dossier.clinicId._id}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-slate-50 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescription ID</span>
+                    <span className="font-mono font-bold text-slate-800 block mt-0.5">
+                      {dossier.prescriptionId || '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">OPD / Ambulance Ref</span>
+                    <span className="font-mono font-bold text-slate-800 block mt-0.5">
+                      OPD: {dossier.opdAppointmentId || '—'} &bull; Amb: {dossier.ambulanceId || '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">External Referral</span>
+                    <span className="font-mono font-bold text-slate-800 block mt-0.5">
+                      {dossier.isReferredCase
+                        ? `By: ${dossier.referredByDoctorId || '—'} (Ref: ${dossier.referralRecordId || dossier.referredFromAppointmentId || '—'})`
+                        : 'Direct / Non-Referred'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 3. Inpatient Ward Stay & Bed Allocation */}
-            {dossier.wardName && (
+            {(dossier.wardName || dossier.wardId || dossier.bedId) && (
               <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
                   <div className="flex items-center gap-2 text-emerald-700">
@@ -717,10 +997,15 @@ export default function AppointmentDetailPage() {
                       Inpatient Ward &amp; Bed Allocation
                     </h4>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-mono font-black text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
                       {dossier.stayDuration || 1} Days Stay
                     </span>
+                    {dossier.bedId?.status && (
+                      <span className="text-xs font-black text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100">
+                        Bed Status: {dossier.bedId.status}
+                      </span>
+                    )}
                     {dossier.status === 'Completed' && (
                       <span className="text-xs font-black text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
                         Bed Released (Available)
@@ -729,15 +1014,26 @@ export default function AppointmentDetailPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Ward Category</span>
-                    <strong className="text-slate-900 block mt-0.5">{dossier.wardName}</strong>
+                    <strong className="text-slate-900 block mt-0.5">
+                      {dossier.wardName || dossier.wardId?.name}
+                    </strong>
+                    {dossier.wardId?.type && (
+                      <span className="text-[10px] text-slate-500 font-bold">Type: {dossier.wardId.type}</span>
+                    )}
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 uppercase block">Bed Number</span>
                     <span className="font-mono font-black text-emerald-700 block mt-0.5">
-                      Bed #{dossier.bedNumber} ({dossier.bedBookingType || "General-Bed"})
+                      Bed #{dossier.bedNumber || dossier.bedId?.bedNumber} ({dossier.bedBookingType || "General-Bed"})
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Tariff Per Day</span>
+                    <span className="font-mono font-black text-slate-900 block mt-0.5">
+                      ₹{dossier.bedId?.pricePerDay ?? dossier.wardId?.pricePerDay ?? 0} / day
                     </span>
                   </div>
                   <div>
@@ -747,6 +1043,626 @@ export default function AppointmentDetailPage() {
                     </span>
                   </div>
                 </div>
+
+                {dossier.admissionReferral && (
+                  <div className="pt-3 border-t border-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[10px] font-black uppercase text-slate-400">
+                      Admission Referral Status:
+                    </span>
+                    <span className="font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                      {dossier.admissionReferral.status || "None"}
+                      {dossier.admissionReferral.wardType ? ` • ${dossier.admissionReferral.wardType}` : ''}
+                      {dossier.admissionReferral.triageLevel ? ` • Triage: ${dossier.admissionReferral.triageLevel}` : ''}
+                      {dossier.admissionReferral.reason ? ` • ${dossier.admissionReferral.reason}` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3B. Clinical Summary, Vitals & Uploaded Reports */}
+            {dossier.clinicalSummary && (
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
+                  <div className="flex items-center gap-2 text-[#3d3f96]">
+                    <Activity size={18} />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                      Clinical Summary, Vitals &amp; Medical Notes
+                    </h4>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {dossier.clinicalSummary.triagePriority && (
+                      <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-100">
+                        Triage: {dossier.clinicalSummary.triagePriority}
+                      </span>
+                    )}
+                    {dossier.clinicalSummary.bloodGroup && (
+                      <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-100">
+                        Blood: {dossier.clinicalSummary.bloodGroup}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Chief Complaint</span>
+                    <p className="font-bold text-slate-800">{dossier.clinicalSummary.chiefComplaint || '—'}</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Diagnosis</span>
+                    <p className="font-bold text-slate-800">{dossier.clinicalSummary.diagnosis || '—'}</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Treatment Result</span>
+                    <p className="font-bold text-slate-800">{dossier.clinicalSummary.treatmentResult || '—'}</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2 lg:col-span-2">
+                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Investigations Advised</span>
+                    <p className="font-bold text-slate-800">{dossier.clinicalSummary.investigation || '—'}</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Doctor Suggestions</span>
+                    <p className="font-bold text-slate-800">{dossier.clinicalSummary.doctorSuggestions || '—'}</p>
+                  </div>
+                </div>
+
+                {/* Vitals Snapshot */}
+                {dossier.clinicalSummary.vitals && (
+                  <div className="p-3.5 rounded-xl bg-indigo-50/40 border border-indigo-100/80 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase text-[#3d3f96] tracking-wider">
+                        Patient Vitals
+                      </span>
+                      {dossier.clinicalSummary.vitals.recordedAt && (
+                        <span className="text-[10px] font-mono text-slate-500">
+                          Recorded: {new Date(dossier.clinicalSummary.vitals.recordedAt).toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">BP</span>
+                        <span className="font-mono font-bold text-slate-800">{dossier.clinicalSummary.vitals.bp || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Pulse</span>
+                        <span className="font-mono font-bold text-slate-800">{dossier.clinicalSummary.vitals.pulse || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Temp</span>
+                        <span className="font-mono font-bold text-slate-800">{dossier.clinicalSummary.vitals.temp || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">SpO2</span>
+                        <span className="font-mono font-bold text-slate-800">{dossier.clinicalSummary.vitals.spo2 || '—'}</span>
+                      </div>
+                    </div>
+                    {dossier.clinicalSummary.vitals.notes && (
+                      <p className="text-[11px] text-slate-600 font-medium">
+                        Vitals Notes: {dossier.clinicalSummary.vitals.notes}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Admission / Surgery / Discharge Summary Fields */}
+                {(dossier.clinicalSummary.admissionNote ||
+                  dossier.clinicalSummary.dischargeNote ||
+                  dossier.clinicalSummary.dischargedAt ||
+                  dossier.clinicalSummary.dateOfSurgery ||
+                  dossier.clinicalSummary.conditionDuringAdmission ||
+                  dossier.clinicalSummary.conditionDuringDischarge ||
+                  dossier.clinicalSummary.dischargeSummaryPdf ||
+                  (Array.isArray(dossier.clinicalSummary.uploadedReports) && dossier.clinicalSummary.uploadedReports.length > 0)) && (
+                  <div className="pt-2 border-t border-slate-50 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {dossier.clinicalSummary.admissionNote && (
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Admission Note</span>
+                        <span className="text-slate-700 font-medium">{dossier.clinicalSummary.admissionNote}</span>
+                      </div>
+                    )}
+                    {dossier.clinicalSummary.dischargeNote && (
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Discharge Note</span>
+                        <span className="text-slate-700 font-medium">{dossier.clinicalSummary.dischargeNote}</span>
+                      </div>
+                    )}
+                    {dossier.clinicalSummary.conditionDuringAdmission && (
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Condition on Admission</span>
+                        <span className="text-slate-700 font-medium">{dossier.clinicalSummary.conditionDuringAdmission}</span>
+                      </div>
+                    )}
+                    {dossier.clinicalSummary.conditionDuringDischarge && (
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Condition on Discharge</span>
+                        <span className="text-slate-700 font-medium">{dossier.clinicalSummary.conditionDuringDischarge}</span>
+                      </div>
+                    )}
+                    {dossier.clinicalSummary.dateOfSurgery && (
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Date of Surgery</span>
+                        <span className="font-mono text-slate-700 font-bold">
+                          {new Date(dossier.clinicalSummary.dateOfSurgery).toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+                    {dossier.clinicalSummary.dischargedAt && (
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Discharged At</span>
+                        <span className="font-mono text-slate-700 font-bold">
+                          {new Date(dossier.clinicalSummary.dischargedAt).toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+                    {dossier.clinicalSummary.dischargeSummaryPdf && (
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Discharge Summary PDF</span>
+                        <a
+                          href={getMediaUrl(dossier.clinicalSummary.dischargeSummaryPdf)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#3d3f96] font-bold underline"
+                        >
+                          View Discharge PDF
+                        </a>
+                      </div>
+                    )}
+                    {Array.isArray(dossier.clinicalSummary.uploadedReports) && dossier.clinicalSummary.uploadedReports.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Uploaded Reports</span>
+                        <div className="flex flex-wrap gap-2">
+                          {dossier.clinicalSummary.uploadedReports.map((rep, idx) => (
+                            <a
+                              key={idx}
+                              href={getMediaUrl(typeof rep === 'string' ? rep : rep?.url || rep?.fileUrl)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-1 bg-slate-100 rounded-lg text-[11px] font-bold text-[#3d3f96] hover:bg-slate-200"
+                            >
+                              Report #{idx + 1}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3C. Clinic Pharmacy Referral & Prescribed Medicines */}
+            {dossier.clinicPharmacyReferral && (
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
+                  <div className="flex items-center gap-2 text-[#3d3f96]">
+                    <Pill size={18} />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                      Clinic Pharmacy Referral &amp; Medications
+                    </h4>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-indigo-50 text-[#3d3f96] border border-indigo-100">
+                      Status: {dossier.clinicPharmacyReferral.status || 'None'}
+                    </span>
+                    {dossier.clinicPharmacyReferral.acceptanceStatus && (
+                      <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100">
+                        {dossier.clinicPharmacyReferral.acceptanceStatus}
+                      </span>
+                    )}
+                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-100">
+                      Pay: {dossier.clinicPharmacyReferral.paymentStatus || 'Pending'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Pharmacy Summary Metadata */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Pharmacy ID</span>
+                    <span className="font-mono font-bold text-slate-800 break-all">
+                      {dossier.clinicPharmacyReferral.pharmacyId || '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Pharmacy Amt</span>
+                    <span className="font-mono font-black text-[#3d3f96]">
+                      ₹{dossier.clinicPharmacyReferral.totalPharmacyAmount ?? 0}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Sent At</span>
+                    <span className="font-mono font-bold text-slate-700">
+                      {dossier.clinicPharmacyReferral.sentAt ? new Date(dossier.clinicPharmacyReferral.sentAt).toLocaleString() : '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Responded At</span>
+                    <span className="font-mono font-bold text-slate-700">
+                      {dossier.clinicPharmacyReferral.respondedAt ? new Date(dossier.clinicPharmacyReferral.respondedAt).toLocaleString() : '—'}
+                    </span>
+                  </div>
+                </div>
+
+                {dossier.clinicPharmacyReferral.notes && (
+                  <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100 font-medium">
+                    <strong>Pharmacy Notes:</strong> {dossier.clinicPharmacyReferral.notes}
+                  </p>
+                )}
+
+                {(dossier.clinicPharmacyReferral.medicineNote ||
+                  dossier.clinicPharmacyReferral.rejectionReason ||
+                  dossier.clinicPharmacyReferral.paymentMode ||
+                  dossier.clinicPharmacyReferral.paymentNotemessage) && (
+                  <div className="text-xs text-slate-600 flex flex-wrap gap-4">
+                    {dossier.clinicPharmacyReferral.paymentMode && (
+                      <span><strong>Payment Mode:</strong> {dossier.clinicPharmacyReferral.paymentMode}</span>
+                    )}
+                    {dossier.clinicPharmacyReferral.paymentNotemessage && (
+                      <span><strong>Payment Note:</strong> {dossier.clinicPharmacyReferral.paymentNotemessage}</span>
+                    )}
+                    {dossier.clinicPharmacyReferral.medicineNote && (
+                      <span><strong>Medicine Note:</strong> {dossier.clinicPharmacyReferral.medicineNote}</span>
+                    )}
+                    {dossier.clinicPharmacyReferral.rejectionReason && (
+                      <span className="text-rose-600"><strong>Rejection Reason:</strong> {dossier.clinicPharmacyReferral.rejectionReason}</span>
+                    )}
+                  </div>
+                )}
+
+                {/* Medicines Table / Cards */}
+                {Array.isArray(dossier.clinicPharmacyReferral.medicines) && dossier.clinicPharmacyReferral.medicines.length > 0 && (
+                  <div className="space-y-2.5">
+                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                      Prescribed Medicines ({dossier.clinicPharmacyReferral.medicines.length})
+                    </span>
+                    <div className="space-y-2.5">
+                      {dossier.clinicPharmacyReferral.medicines.map((med, idx) => (
+                        <div
+                          key={med._id || idx}
+                          className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2 text-xs"
+                        >
+                          <div className="flex items-start justify-between flex-wrap gap-2">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <strong className="text-sm text-slate-900">{med.name}</strong>
+                                {med.strength && (
+                                  <span className="text-[10px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
+                                    {med.strength}
+                                  </span>
+                                )}
+                                <span
+                                  className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${
+                                    med.isAvailable
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  }`}
+                                >
+                                  {med.isAvailable ? 'Available' : 'Unavailable'}
+                                </span>
+                                {med.isTicked && (
+                                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-indigo-50 text-[#3d3f96] border border-indigo-100">
+                                    Dispense Ticked
+                                  </span>
+                                )}
+                              </div>
+                              {med.saltComposition && (
+                                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                                  {med.saltComposition} {med.packaging ? `• ${med.packaging}` : ''}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="text-right">
+                              <span className="font-mono font-black text-slate-900 text-sm block">
+                                ₹{med.unitPrice ?? 0}
+                              </span>
+                              <span className="text-[10px] text-slate-500 font-bold">
+                                Qty: {med.quantity ?? 1} {med.dispenseQuantity ? `(${med.dispenseQuantity})` : ''}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200/60 text-[11px]">
+                            <div>
+                              <span className="text-slate-400 font-bold uppercase block text-[9px]">Dose / Interval</span>
+                              <span className="font-bold text-slate-800">{med.dose || med.doseInterval || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 font-bold uppercase block text-[9px]">Frequency</span>
+                              <span className="font-bold text-slate-800">{med.frequency || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 font-bold uppercase block text-[9px]">Duration</span>
+                              <span className="font-bold text-slate-800">{med.duration || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 font-bold uppercase block text-[9px]">Instructions</span>
+                              <span className="font-bold text-slate-800">{med.instructions || med.administrationTiming || '—'}</span>
+                            </div>
+                          </div>
+
+                          {med.timeSchedule && (
+                            <div className="flex items-center flex-wrap gap-2 pt-1 text-[10px]">
+                              <span className="font-black uppercase text-slate-400">Schedule:</span>
+                              {med.timeSchedule.morning && <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">Morning</span>}
+                              {med.timeSchedule.afternoon && <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">Afternoon</span>}
+                              {med.timeSchedule.evening && <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 font-bold">Evening</span>}
+                              {med.timeSchedule.night && <span className="px-2 py-0.5 rounded bg-slate-800 text-white font-bold">Night</span>}
+                              {med.timeSchedule.mealRelation && (
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-bold">
+                                  {med.timeSchedule.mealRelation}
+                                </span>
+                              )}
+                              {Array.isArray(med.timeSchedule.customTimes) && med.timeSchedule.customTimes.length > 0 && (
+                                <span className="font-mono text-slate-600">
+                                  ({med.timeSchedule.customTimes.join(', ')})
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between flex-wrap gap-2 text-[11px] text-slate-500 pt-1">
+                            {med.prescribedByName && (
+                              <span>Prescribed By: <strong>{med.prescribedByName}</strong></span>
+                            )}
+                            {med.medicineNote && (
+                              <span className="text-rose-600 font-bold">Note: {med.medicineNote}</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3D. Clinic Lab Referral, Tests & Sample Tracking */}
+            {dossier.clinicLabReferral && (
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-50 pb-3 flex-wrap gap-2">
+                  <div className="flex items-center gap-2 text-[#3d3f96]">
+                    <FlaskConical size={18} />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                      Clinic Lab Referral, Diagnostics &amp; Sample Details
+                    </h4>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {dossier.clinicLabReferral.priority && (
+                      <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-100">
+                        Priority: {dossier.clinicLabReferral.priority}
+                      </span>
+                    )}
+                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100">
+                      {dossier.clinicLabReferral.status || 'None'}
+                    </span>
+                    {dossier.clinicLabReferral.acceptanceStatus && (
+                      <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-indigo-50 text-[#3d3f96] border border-indigo-100">
+                        {dossier.clinicLabReferral.acceptanceStatus}
+                      </span>
+                    )}
+                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-100">
+                      Pay: {dossier.clinicLabReferral.paymentStatus || 'Pending'} ({dossier.clinicLabReferral.paymentMode || 'Online'})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Lab Overview Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Collection Mode / Type</span>
+                    <span className="font-bold text-slate-800 block mt-0.5">
+                      {dossier.clinicLabReferral.collectionMode || '—'} ({dossier.clinicLabReferral.collectionType || '—'})
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Vials / Qty</span>
+                    <span className="font-bold text-slate-800 block mt-0.5">
+                      {dossier.clinicLabReferral.Vial || '—'} {dossier.clinicLabReferral.sampleQuantity ? `(${dossier.clinicLabReferral.sampleQuantity})` : ''}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Lab Amount</span>
+                    <span className="font-mono font-black text-[#3d3f96] block mt-0.5">
+                      ₹{dossier.clinicLabReferral.totalLabAmount ?? dossier.clinicLabReferral.testsAmount ?? 0}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Report Ready</span>
+                    <span className="font-bold text-emerald-700 block mt-0.5">
+                      {dossier.clinicLabReferral.reportIsReady ? 'Yes (Ready)' : 'Pending'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Timestamps & Extra Charges */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px] text-slate-600">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Lab ID</span>
+                    <span className="font-mono font-bold text-slate-700 break-all">{dossier.clinicLabReferral.labId || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Sent / Responded</span>
+                    <span className="font-mono block">
+                      {dossier.clinicLabReferral.sentAt ? new Date(dossier.clinicLabReferral.sentAt).toLocaleString() : '—'}
+                    </span>
+                    {dossier.clinicLabReferral.respondedAt && (
+                      <span className="font-mono text-slate-400 block">
+                        Resp: {new Date(dossier.clinicLabReferral.respondedAt).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Sample Collected</span>
+                    <span className="font-mono block">
+                      {dossier.clinicLabReferral.sampleCollectedAt ? new Date(dossier.clinicLabReferral.sampleCollectedAt).toLocaleString() : '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Report Ready At</span>
+                    <span className="font-mono block">
+                      {dossier.clinicLabReferral.reportReadyAt ? new Date(dossier.clinicLabReferral.reportReadyAt).toLocaleString() : '—'}
+                    </span>
+                  </div>
+                </div>
+
+                {(dossier.clinicLabReferral.rapidReportCharge > 0 ||
+                  dossier.clinicLabReferral.sampleAtHomeCharge > 0 ||
+                  dossier.clinicLabReferral.isRapidReport ||
+                  dossier.clinicLabReferral.scheduledDate ||
+                  dossier.clinicLabReferral.scheduledTime ||
+                  dossier.clinicLabReferral.paidAt) && (
+                  <div className="flex flex-wrap gap-4 text-[11px] text-slate-600 pt-1">
+                    <span><strong>Rapid Report:</strong> {dossier.clinicLabReferral.isRapidReport ? `Yes (₹${dossier.clinicLabReferral.rapidReportCharge})` : 'No'}</span>
+                    <span><strong>Home Sample Fee:</strong> ₹{dossier.clinicLabReferral.sampleAtHomeCharge ?? 0}</span>
+                    {dossier.clinicLabReferral.scheduledDate && (
+                      <span><strong>Scheduled:</strong> {new Date(dossier.clinicLabReferral.scheduledDate).toLocaleDateString()} {dossier.clinicLabReferral.scheduledTime}</span>
+                    )}
+                    {dossier.clinicLabReferral.paidAt && (
+                      <span><strong>Paid At:</strong> {new Date(dossier.clinicLabReferral.paidAt).toLocaleString()}</span>
+                    )}
+                  </div>
+                )}
+
+                {dossier.clinicLabReferral.notes && (
+                  <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100 font-medium">
+                    <strong>Lab Notes:</strong> {dossier.clinicLabReferral.notes}
+                  </p>
+                )}
+
+                {/* Ordered Lab Tests List */}
+                {Array.isArray(dossier.clinicLabReferral.tests) && dossier.clinicLabReferral.tests.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                      Ordered Lab Tests &amp; Packages ({dossier.clinicLabReferral.tests.length})
+                    </span>
+                    <div className="space-y-2">
+                      {dossier.clinicLabReferral.tests.map((test, idx) => (
+                        <div
+                          key={test._id || idx}
+                          className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <strong className="text-slate-900">{test.name || test.nameOfTest}</strong>
+                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                                {test.itemType || 'LabTest'}
+                              </span>
+                              <span
+                                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded ${
+                                  test.isAvailable
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                }`}
+                              >
+                                {test.isAvailable ? 'Available' : 'Unavailable'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 font-medium">
+                              {test.Vial ? `Vial: ${test.Vial} • ` : ''}
+                              {test.sampleQuantity ? `Qty: ${test.sampleQuantity} • ` : ''}
+                              {test.instructions ? `Instructions: ${test.instructions}` : ''}
+                            </p>
+                            {test.testNote && (
+                              <p className="text-[11px] text-amber-700 font-bold">Note: {test.testNote}</p>
+                            )}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="font-mono font-black text-slate-900 text-sm">
+                              ₹{test.price ?? 0}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Sample Details Breakdown */}
+                {Array.isArray(dossier.clinicLabReferral.sampleDetails) && dossier.clinicLabReferral.sampleDetails.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                      Collected Sample Details ({dossier.clinicLabReferral.sampleDetails.length})
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {dossier.clinicLabReferral.sampleDetails.map((samp, idx) => (
+                        <div
+                          key={samp._id || idx}
+                          className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <strong className="text-slate-900 block">{samp.nameOfTest}</strong>
+                            <span className="text-[11px] text-slate-600">Vial: {samp.Vial}</span>
+                          </div>
+                          <span className="font-mono font-black text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
+                            Qty: {samp.sampleQuantity}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Home Collection Tracking (when active) */}
+                {dossier.clinicLabReferral.homeCollectionTracking &&
+                  dossier.clinicLabReferral.homeCollectionTracking.status &&
+                  dossier.clinicLabReferral.homeCollectionTracking.status !== 'None' && (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                    <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                      Home Collection Tracking
+                    </span>
+                    <div className="flex flex-wrap gap-4 text-[11px] text-slate-700">
+                      <span><strong>Status:</strong> {dossier.clinicLabReferral.homeCollectionTracking.status}</span>
+                      {dossier.clinicLabReferral.homeCollectionTracking.otp && (
+                        <span><strong>OTP:</strong> {dossier.clinicLabReferral.homeCollectionTracking.otp}</span>
+                      )}
+                      {dossier.clinicLabReferral.homeCollectionTracking.collectedAt && (
+                        <span><strong>Collected:</strong> {new Date(dossier.clinicLabReferral.homeCollectionTracking.collectedAt).toLocaleString()}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3E. Special Services & Bedside Care Team */}
+            {((Array.isArray(dossier.specialServices) && dossier.specialServices.length > 0) ||
+              (Array.isArray(dossier.bedsideCareTeam) && dossier.bedsideCareTeam.length > 0)) && (
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
+                <div className="flex items-center gap-2 text-[#3d3f96] border-b border-slate-50 pb-3">
+                  <Users size={18} />
+                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                    Special Services &amp; Bedside Care Team
+                  </h4>
+                </div>
+
+                {Array.isArray(dossier.specialServices) && dossier.specialServices.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-black uppercase text-slate-400 block">Special Services</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {dossier.specialServices.map((srv, idx) => (
+                        <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-100 font-bold text-slate-800">
+                          {typeof srv === 'string' ? srv : (srv.name || srv.serviceName || JSON.stringify(srv))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(dossier.bedsideCareTeam) && dossier.bedsideCareTeam.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-black uppercase text-slate-400 block">Bedside Care Team</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {dossier.bedsideCareTeam.map((member, idx) => (
+                        <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-100 font-bold text-slate-800">
+                          {typeof member === 'string' ? member : (member.name || member.role || JSON.stringify(member))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -767,13 +1683,20 @@ export default function AppointmentDetailPage() {
 
                 <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                   {dossier.treatmentHistory.map((step, idx) => (
-                    <div key={idx} className="relative group text-xs">
+                    <div key={step._id || idx} className="relative group text-xs">
                       <span className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-[#3d3f96] ring-4 ring-indigo-50" />
                       <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70 space-y-1.5">
                         <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="font-black text-slate-900 uppercase tracking-wider text-[11px]">
-                            {step.action || "Duty Log"}
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-black text-slate-900 uppercase tracking-wider text-[11px]">
+                              {step.action || "Duty Log"}
+                            </span>
+                            {step.acceptanceStatus && (
+                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {step.acceptanceStatus}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[10px] font-mono text-slate-500">
                             {step.startTime ? new Date(step.startTime).toLocaleString() : ''}
                           </span>
@@ -785,10 +1708,42 @@ export default function AppointmentDetailPage() {
                           </p>
                         )}
 
-                        {step.durationDisplay && (
-                          <div className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded inline-block">
-                            Duration: {step.durationDisplay}
-                          </div>
+                        <div className="flex items-center flex-wrap gap-2 pt-1 text-[10px]">
+                          {step.durationDisplay && (
+                            <div className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded inline-block">
+                              Duration: {step.durationDisplay}
+                            </div>
+                          )}
+                          {step.unacceptedWaitDuration && (
+                            <div className="font-bold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded inline-block">
+                              Wait Time: {step.unacceptedWaitDuration}
+                            </div>
+                          )}
+                          {step.assignedAt && (
+                            <span className="font-mono text-slate-500">
+                              Assigned: {new Date(step.assignedAt).toLocaleString()}
+                            </span>
+                          )}
+                          {step.acceptedAt && (
+                            <span className="font-mono text-slate-500">
+                              Accepted: {new Date(step.acceptedAt).toLocaleString()}
+                            </span>
+                          )}
+                          {step.endTime && (
+                            <span className="font-mono text-slate-500">
+                              Ended: {new Date(step.endTime).toLocaleString()}
+                            </span>
+                          )}
+                          {step.subscriptionDetails?.isSubscriptionApplied && (
+                            <span className="font-bold text-[#3d3f96] bg-indigo-50 px-2 py-0.5 rounded">
+                              Subscription: {step.subscriptionDetails.planName || 'Applied'}
+                            </span>
+                          )}
+                        </div>
+                        {step.rejectionReason && (
+                          <p className="text-[11px] text-rose-600 font-bold">
+                            Rejection Reason: {step.rejectionReason}
+                          </p>
                         )}
                       </div>
                     </div>
@@ -797,7 +1752,7 @@ export default function AppointmentDetailPage() {
               </div>
             )}
 
-            {/* 5. Itemized Accounting Breakdown */}
+            {/* 5. Itemized Accounting, Insurance & Payment Details Breakdown */}
             <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-50 pb-3">
                 <div className="flex items-center gap-2 text-[#3d3f96]">
@@ -817,6 +1772,13 @@ export default function AppointmentDetailPage() {
                   <span className="font-mono font-bold text-slate-900">₹{dossier.pricingBreakdown?.baseFee || 0}</span>
                 </div>
 
+                {dossier.pricingBreakdown?.originalBaseFee > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span>Original Base Fee</span>
+                    <span className="font-mono font-bold text-slate-500">₹{dossier.pricingBreakdown.originalBaseFee}</span>
+                  </div>
+                )}
+
                 {dossier.pricingBreakdown?.visitCharges > 0 && (
                   <div className="flex items-center justify-between">
                     <span>Inpatient Ward Stay Charges</span>
@@ -831,12 +1793,28 @@ export default function AppointmentDetailPage() {
                   </div>
                 )}
 
+                {dossier.pricingBreakdown?.subtotal > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span>Subtotal</span>
+                    <span className="font-mono font-bold text-slate-900">₹{dossier.pricingBreakdown.subtotal}</span>
+                  </div>
+                )}
+
                 {dossier.pricingBreakdown?.discountAmount > 0 && (
                   <div className="flex items-center justify-between text-emerald-700 font-bold bg-emerald-50 p-2.5 rounded-xl border border-emerald-100">
                     <span className="flex items-center gap-1">
                       <Percent size={13} /> Coupon ({dossier.couponDetails?.couponCode || "DISCOUNT"})
                     </span>
                     <span className="font-mono">- ₹{dossier.pricingBreakdown.discountAmount}</span>
+                  </div>
+                )}
+
+                {(dossier.pricingBreakdown?.cancellationFeeApplied > 0 || dossier.pricingBreakdown?.noShowFeeApplied > 0) && (
+                  <div className="flex items-center justify-between text-rose-600 font-bold">
+                    <span>Cancellation / No-Show Fee</span>
+                    <span className="font-mono">
+                      ₹{(dossier.pricingBreakdown.cancellationFeeApplied || 0) + (dossier.pricingBreakdown.noShowFeeApplied || 0)}
+                    </span>
                   </div>
                 )}
 
@@ -848,11 +1826,81 @@ export default function AppointmentDetailPage() {
                 </div>
               </div>
 
-              {dossier.paymentDetails?.razorpayPaymentId && (
-                <div className="pt-3 border-t border-slate-50 text-[11px] font-mono text-slate-500 flex items-center justify-between flex-wrap gap-2">
-                  <span>Payment Ref: {dossier.paymentDetails.razorpayPaymentId}</span>
-                  {dossier.paymentDetails.paidAt && (
-                    <span>{new Date(dossier.paymentDetails.paidAt).toLocaleString()}</span>
+              {/* Complete Payment Gateway Metadata */}
+              {dossier.paymentDetails && (
+                <div className="pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-500 space-y-1.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span>Payment Ref: {dossier.paymentDetails.razorpayPaymentId || '—'}</span>
+                    {dossier.paymentDetails.paidAt && (
+                      <span>Paid At: {new Date(dossier.paymentDetails.paidAt).toLocaleString()}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between flex-wrap gap-2 text-[10px] text-slate-400">
+                    {dossier.paymentDetails.razorpayOrderId && (
+                      <span>Order ID: {dossier.paymentDetails.razorpayOrderId}</span>
+                    )}
+                    <span>
+                      Currency: {dossier.paymentDetails.currency || 'INR'}
+                      {dossier.paymentDetails.method ? ` • Method: ${dossier.paymentDetails.method}` : ''}
+                      {dossier.paymentDetails.bank ? ` • Bank: ${dossier.paymentDetails.bank}` : ''}
+                      {dossier.paymentDetails.vpa ? ` • VPA: ${dossier.paymentDetails.vpa}` : ''}
+                      {dossier.paymentDetails.wallet ? ` • Wallet: ${dossier.paymentDetails.wallet}` : ''}
+                    </span>
+                  </div>
+                  {dossier.paymentDetails.razorpaySignature && (
+                    <div className="text-[10px] text-slate-400 truncate" title={dossier.paymentDetails.razorpaySignature}>
+                      Signature: {dossier.paymentDetails.razorpaySignature}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Insurance & Cancellation Metadata */}
+              {(dossier.insuranceDetails || dossier.cancellationDetails) && (
+                <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {dossier.insuranceDetails && (
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1 mb-1">
+                        <Shield size={11} className="text-[#3d3f96]" /> Insurance Coverage
+                      </span>
+                      {dossier.insuranceDetails.hasInsurance ? (
+                        <div className="space-y-0.5 font-medium text-slate-700">
+                          <div><strong>Company:</strong> {dossier.insuranceDetails.companyName || '—'}</div>
+                          <div><strong>Policy #:</strong> {dossier.insuranceDetails.insuranceNumber || '—'} ({dossier.insuranceDetails.insuranceType || 'Standard'})</div>
+                          {dossier.insuranceDetails.insuranceDocument && (
+                            <a
+                              href={getMediaUrl(dossier.insuranceDetails.insuranceDocument)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[#3d3f96] font-bold underline block mt-1"
+                            >
+                              View Insurance Document
+                            </a>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-slate-500 font-bold">No Insurance Linked (Self-Pay)</span>
+                      )}
+                    </div>
+                  )}
+
+                  {dossier.cancellationDetails && (
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                        Cancellation Status
+                      </span>
+                      {dossier.cancellationDetails.cancelledAt || dossier.cancellationDetails.reason ? (
+                        <div className="space-y-0.5 text-rose-700 font-medium">
+                          <div><strong>Reason:</strong> {dossier.cancellationDetails.reason}</div>
+                          <div>
+                            <strong>Refund:</strong> ₹{dossier.cancellationDetails.refundAmountCalculated ?? 0} &bull;{' '}
+                            <strong>Penalty:</strong> ₹{dossier.cancellationDetails.penaltyApplied ?? 0}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-slate-500 font-bold">Active / Not Cancelled</span>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
