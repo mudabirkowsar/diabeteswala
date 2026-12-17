@@ -1503,6 +1503,158 @@ const AdminAPI = {
         const response = await authApi.get(`/admin/cgm/coach-bookings/booking/${id}`);
         return response.data;
     },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    // ==============================================================
+    // PART A: ADMIN REPORT TEMPLATE KEYS (FOR SMART REPORT PDF)
+    // ==============================================================
+
+    // A1. Create report template keys manually (testName, gender, parameters[], interpretation)
+    // payload: { testName: 'Complete Blood Count (CBC)', gender?: 'Male' | 'Female' | 'Both', interpretation?: '...', parameters: [{ name, unit, minRef, maxRef, type, method, machine, interpretation }] }
+    adminCreateReportTemplate: async (payload) => {
+        const response = await authApi.post('/admin/lab/tests/create-template', payload);
+        return response.data;
+    },
+
+    // A2. Bulk upload report template keys via CSV / Excel spreadsheet
+    // fileOrFormData: raw File object or FormData containing key 'file' (.csv, .tsv, .xlsx, .xls)
+    adminUploadReportTemplatesCSV: async (fileOrFormData) => {
+        let formData;
+        if (fileOrFormData instanceof FormData) {
+            formData = fileOrFormData;
+        } else {
+            formData = new FormData();
+            formData.append('file', fileOrFormData);
+        }
+
+        const response = await authApi.post('/admin/lab/tests/upload-templates', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    // A3. Edit an existing report template by ID
+    // id: Template MongoDB _id
+    // payload: { testName, gender, interpretation, parameters: [...] }
+    adminEditReportTemplate: async (id, payload) => {
+        const response = await authApi.put(`/admin/lab/tests/edit-template/${id}`, payload);
+        return response.data;
+    },
+
+
+
+
+    // A4. List all report templates (paginated, with search and gender filters)
+    // params: { page: 1, limit: 20, gender?: 'Male' | 'Female' | 'Both', search?: 'CBC' }
+    adminListReportTemplates: async (params = {}) => {
+        const response = await authApi.get('/admin/lab/tests/report-templates', {
+            params,
+        });
+        return response.data;
+    },
+
+    // A5. Get complete details of a single report template by ID
+    // id: Template MongoDB _id
+    adminGetReportTemplateDetails: async (id) => {
+        const response = await authApi.get(`/admin/lab/tests/report-templates/details/${id}`);
+        return response.data;
+    },
+
+    // A6. Delete a report template by ID
+    // id: Template MongoDB _id
+    adminDeleteReportTemplate: async (id) => {
+        const response = await authApi.delete(`/admin/lab/tests/delete-template/${id}`);
+        return response.data;
+    },
+
+
+    // ==============================================================
+    // PART B: ADMIN MASTER LAB TEST CATALOG
+    // ==============================================================
+
+    // B1. Create a Master Lab Test manually
+    // Accepts either the payload object directly or { type: "test", payload: { ... } }
+    // adminCreateMasterTest: async (testData) => {
+    //     const body = testData.type && testData.payload
+    //         ? testData
+    //         : { type: 'test', payload: testData };
+    //     const response = await authApi.post('/admin/lab/tests/create', body);
+    //     return response.data;
+    // },
+
+    // B2. Bulk upload Master Lab Tests via CSV / Excel spreadsheet
+    // fileOrFormData: raw File object or FormData containing key 'file'
+    // adminUploadMasterTestsCSV: async (fileOrFormData) => {
+    //     let formData;
+    //     if (fileOrFormData instanceof FormData) {
+    //         formData = fileOrFormData;
+    //     } else {
+    //         formData = new FormData();
+    //         formData.append('file', fileOrFormData);
+    //     }
+
+    //     const response = await authApi.post('/admin/lab/tests/upload', formData, {
+    //         headers: {
+    //             'Content-Type': 'multipart/form-data',
+    //         },
+    //     });
+    //     return response.data;
+    // },
+
+    // B3. Get paginated list of Master Lab Tests
+    // page: Page number (default: 1)
+    // adminListMasterTests: async (page = 1) => {
+    //     const response = await authApi.get('/admin/lab/tests/list/test', {
+    //         params: { page },
+    //     });
+    //     return response.data;
+    // },
+
+    // B4. Search Master Lab Tests by keyword
+    // query: search keyword string (e.g. 'CBC')
+    adminSearchMasterTests: async (query) => {
+        const response = await authApi.post('/admin/lab/tests/search', {
+            type: 'test',
+            query,
+        });
+        return response.data;
+    },
+
+    // B5. Edit an existing Master Lab Test by ID
+    // id: Test MongoDB _id
+    adminEditMasterTest: async (id, testData) => {
+        const response = await authApi.put(`/admin/lab/tests/edit/test/${id}`, testData);
+        return response.data;
+    },
+
+    // B6. Toggle active / inactive status of a Master Lab Test
+    // id: Test MongoDB _id
+    adminToggleMasterTestStatus: async (id) => {
+        const response = await authApi.patch(`/admin/lab/tests/toggle/test/${id}`);
+        return response.data;
+    },
+
+    // B7. Permanently delete a Master Lab Test by ID
+    // id: Test MongoDB _id
+    adminDeleteMasterTest: async (id) => {
+        const response = await authApi.delete(`/admin/lab/tests/delete/test/${id}`);
+        return response.data;
+    },
 }
 
 export default AdminAPI;
