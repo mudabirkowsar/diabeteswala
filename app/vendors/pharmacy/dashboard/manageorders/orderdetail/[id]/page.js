@@ -19,12 +19,14 @@ import {
     Calendar,
     ExternalLink,
     Receipt,
-    Check
+    Check,
+    Tag
 } from 'lucide-react';
 import { toast, Toaster } from 'react-hot-toast';
 import PharmacyAPI from '../../../../../../services/PharmacyVendorAPI';
 import AllDrivers from '../components/AllDrivers';
-import Bill from '../components/Bill'; // Integrated Bill Component
+import Bill from '../components/Bill';
+import PharmacySticker from '../components/PharmacySticker';
 
 // Base Media Server Helper
 const BASE_SERVER_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://192.168.1.3:5002";
@@ -48,11 +50,12 @@ export default function OrderDetailPage() {
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
 
-    // Driver Modal Visibility State
+    // Modal Visibility State
     const [isDriverModalOpen, setIsDriverModalOpen] = useState(false);
 
-    // View Bill State Toggle
+    // View Navigation Toggles
     const [showBillView, setShowBillView] = useState(false);
+    const [showStickerView, setShowStickerView] = useState(false);
 
     // Fetch Details
     const fetchDetails = async () => {
@@ -98,7 +101,17 @@ export default function OrderDetailPage() {
         }
     };
 
-    // If "View Bill" is triggered, render the dedicated Bill component
+    // Render Shipping Sticker View
+    if (showStickerView) {
+        return (
+            <PharmacySticker
+                order={order}
+                onBack={() => setShowStickerView(false)}
+            />
+        );
+    }
+
+    // Render Tax Invoice Bill View
     if (showBillView) {
         return (
             <Bill
@@ -188,7 +201,7 @@ export default function OrderDetailPage() {
                         </div>
                     </div>
 
-                    {/* Delivery OTP & Current Status */}
+                    {/* Delivery OTP & Status Badge */}
                     <div className="flex items-center gap-3">
                         {deliveryOTP && !isDelivered && (
                             <div className="flex items-center gap-2 bg-red-50 text-red-600 border border-red-200 px-3.5 py-1.5 rounded-xl font-mono text-xs font-black">
@@ -207,10 +220,10 @@ export default function OrderDetailPage() {
                     </div>
                 </div>
 
-                {/* --- WORKFLOW ACTION BAR WITH INVOICE BUTTON --- */}
+                {/* --- WORKFLOW ACTION BAR --- */}
                 <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                    
-                    {/* Status actions / Delivery completion state */}
+
+                    {/* Status actions / Delivery banner */}
                     <div className="flex items-center flex-wrap gap-2">
                         {isDelivered ? (
                             <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-xl text-xs font-bold">
@@ -268,9 +281,20 @@ export default function OrderDetailPage() {
                         )}
                     </div>
 
-                    {/* Invoice & Driver Buttons */}
+                    {/* Navigation Buttons */}
                     <div className="flex items-center flex-wrap gap-2.5">
-                        {/* Navigate to Bill Component */}
+
+                        {/* 1. Parcel Sticker Button */}
+                        <button
+                            onClick={() => setShowStickerView(true)}
+                            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center gap-1.5 active:scale-95"
+                            title="Print Parcel Packaging Sticker"
+                        >
+                            <Tag size={14} />
+                            <span>Parcel Sticker</span>
+                        </button>
+
+                        {/* 2. Bill View Button */}
                         <button
                             onClick={() => setShowBillView(true)}
                             className="px-4 py-2 bg-[#3d3f96] hover:bg-[#2d2f75] text-white font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center gap-1.5 active:scale-95"
@@ -279,7 +303,7 @@ export default function OrderDetailPage() {
                             <span>Generate / View Bill</span>
                         </button>
 
-                        {/* Driver Assignment (Hidden if Delivered or Cancelled) */}
+                        {/* 3. Driver Assignment */}
                         {canManageDriver && (
                             <button
                                 onClick={() => setIsDriverModalOpen(true)}
@@ -534,7 +558,7 @@ export default function OrderDetailPage() {
 
             </div>
 
-            {/* --- ALL DRIVERS MODAL (Disabled if Delivered or Cancelled) --- */}
+            {/* --- ALL DRIVERS MODAL --- */}
             {canManageDriver && (
                 <AllDrivers
                     isOpen={isDriverModalOpen}
