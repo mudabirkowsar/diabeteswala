@@ -26,7 +26,8 @@ import {
   MapPin,
   Droplet,
   Edit3,
-  Printer
+  Printer,
+  Sparkles
 } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 
@@ -35,6 +36,7 @@ import LabVendorAPI from '../../../../../../services/LabVendorAPI';
 import Sticker from '../components/Sticker';
 import SampleCollectionModal from '../components/SampleCollectionModal';
 import ScheduleCollectionModal from '../components/ScheduleCollectionModal';
+import GenerateReport from '../components/GenerateReport';
 
 const COMMON_VIAL_TYPES = [
   'EDTA (Lavender Top)',
@@ -98,6 +100,8 @@ export default function DoctorReferralDetailPage() {
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [phlebotomistsList, setPhlebotomistsList] = useState([]);
   const [scheduleInitialData, setScheduleInitialData] = useState(null);
+
+  const [isGenerateReportOpen, setIsGenerateReportOpen] = useState(false);
 
   // --- Helper: Build sample rows from existing sampleDetails or ticked tests ---
   const buildSampleRows = (testsList = [], ref = {}, billing = {}) => {
@@ -445,6 +449,27 @@ export default function DoctorReferralDetailPage() {
     }
   };
 
+  // --- Fallback PDF Upload for Clinic Lab Referral Appointments ---
+  const handleUploadGeneratedPdfToReferral = async (pdfFile) => {
+    try {
+      const formData = new FormData();
+      formData.append('clinicalReports', pdfFile);
+      formData.append(
+        'notes',
+        labNotes || 'Diabeteswala Smart Report 3.0 PDF generated and attached.'
+      );
+      const res = await LabVendorAPI.addOrUpdateClinicLabTests(appointmentId, formData);
+      if (res.success) {
+        toast.success('Smart Report PDF attached to clinic lab referral!');
+        await fetchDetails();
+      }
+      return res;
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to attach Smart Report PDF');
+      return null;
+    }
+  };
+
   // --- API Callback: Schedule Sample Collection ---
   const handleScheduleCollectionSubmit = async (payload) => {
     try {
@@ -587,13 +612,21 @@ export default function DoctorReferralDetailPage() {
       ? referral.sampleDetails
       : referral.nameOfTest || referral.Vial || referral.sampleQuantity
         ? [
-          {
-            nameOfTest: referral.nameOfTest || 'Sample',
-            Vial: referral.Vial || '---',
-            sampleQuantity: referral.sampleQuantity || '---'
-          }
-        ]
+            {
+              nameOfTest: referral.nameOfTest || 'Sample',
+              Vial: referral.Vial || '---',
+              sampleQuantity: referral.sampleQuantity || '---'
+            }
+          ]
         : [];
+
+  const targetOrderId =
+    referralData?.labBookingId?._id ||
+    referralData?.labBookingId ||
+    referralData?.orderId ||
+    referralData?.bookingId ||
+    referralData?._id ||
+    appointmentId;
 
   return (
     <div className="min-h-screen text-slate-800 antialiased p-4 sm:p-6">
@@ -623,14 +656,15 @@ export default function DoctorReferralDetailPage() {
             </span>
 
             <span
-              className={`px-3 py-1 rounded-xl text-xs font-black ${isReportReady
+              className={`px-3 py-1 rounded-xl text-xs font-black ${
+                isReportReady
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : isSampleCollected
                     ? 'bg-purple-50 text-purple-700 border border-purple-200'
                     : referral.status === 'Scheduled'
                       ? 'bg-blue-50 text-blue-700 border border-blue-200'
                       : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}
+              }`}
             >
               Status: {referral.status || 'Sent'}
             </span>
@@ -980,8 +1014,9 @@ export default function DoctorReferralDetailPage() {
                   return (
                     <tr
                       key={row._id || row.testId || row.packageId || idx}
-                      className={`transition-colors ${isAvailable ? 'hover:bg-slate-50/70' : 'bg-rose-50/20 text-slate-400'
-                        }`}
+                      className={`transition-colors ${
+                        isAvailable ? 'hover:bg-slate-50/70' : 'bg-rose-50/20 text-slate-400'
+                      }`}
                     >
                       <td className="py-3.5 px-4 text-center">
                         <button
@@ -1000,15 +1035,17 @@ export default function DoctorReferralDetailPage() {
 
                       <td className="py-3.5 px-4 font-bold text-slate-800">
                         <div
-                          className={`flex items-center gap-2 ${!isAvailable ? 'line-through text-slate-400' : ''
-                            }`}
+                          className={`flex items-center gap-2 ${
+                            !isAvailable ? 'line-through text-slate-400' : ''
+                          }`}
                         >
                           <span>{row.name}</span>
                           <span
-                            className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${isPackage
+                            className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${
+                              isPackage
                                 ? 'bg-purple-50 text-purple-700 border-purple-200'
                                 : 'bg-indigo-50 text-[#3d3f96] border-indigo-200'
-                              }`}
+                            }`}
                           >
                             {isPackage ? <Package size={9} /> : <FlaskConical size={9} />}
                             {row.itemType || 'LabTest'}
@@ -1088,10 +1125,11 @@ export default function DoctorReferralDetailPage() {
                             onChange={(e) =>
                               handleTestFieldChange(idx, 'testNote', e.target.value)
                             }
-                            className={`w-full px-2 py-1 rounded-lg border text-xs focus:outline-none ${!isAvailable
+                            className={`w-full px-2 py-1 rounded-lg border text-xs focus:outline-none ${
+                              !isAvailable
                                 ? 'border-rose-200 bg-rose-50/40 text-[#EB333C] focus:border-[#EB333C]'
                                 : 'border-slate-200 text-slate-700 focus:border-[#3d3f96]'
-                              }`}
+                            }`}
                           />
                         )}
                       </td>
@@ -1135,7 +1173,6 @@ export default function DoctorReferralDetailPage() {
 
         {/* --- PAYMENT & CHARGES GRID --- */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Payment & Surcharges Card */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-600">
               <CreditCard size={15} className="text-[#3d3f96]" />
@@ -1188,7 +1225,6 @@ export default function DoctorReferralDetailPage() {
               />
             </div>
 
-            {/* Rapid Report Checkbox & Surcharge */}
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
               <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                 <input
@@ -1219,7 +1255,6 @@ export default function DoctorReferralDetailPage() {
             </div>
           </div>
 
-          {/* Unavailable Tests Note */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-600">
               <AlertCircle size={15} className="text-[#EB333C]" />
@@ -1242,7 +1277,6 @@ export default function DoctorReferralDetailPage() {
 
         {/* --- REPORTS ATTACHMENT & LAB REMARKS --- */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Remarks */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
             <label className="text-xs font-black uppercase tracking-wider text-slate-600 block">
               General Lab Remarks
@@ -1257,11 +1291,23 @@ export default function DoctorReferralDetailPage() {
             />
           </div>
 
-          {/* Attach Lab Reports */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
-            <label className="text-xs font-black uppercase tracking-wider text-slate-600 block">
-              Upload Diagnostic Reports (PDF or Image)
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-black uppercase tracking-wider text-slate-600">
+                Diagnostic Reports & Smart Report 3.0
+              </label>
+
+              {referral.acceptanceStatus === 'Accepted' && (
+                <button
+                  type="button"
+                  onClick={() => setIsGenerateReportOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <Sparkles size={13} />
+                  Generate Smart Report PDF
+                </button>
+              )}
+            </div>
 
             {!isReportReady ? (
               <div>
@@ -1333,6 +1379,17 @@ export default function DoctorReferralDetailPage() {
               >
                 <FlaskConical size={14} />
                 Mark Sample Collected
+              </button>
+            )}
+
+            {referral.acceptanceStatus === 'Accepted' && (
+              <button
+                type="button"
+                onClick={() => setIsGenerateReportOpen(true)}
+                className="px-5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+              >
+                <Sparkles size={14} />
+                Generate Smart Report (LIMS)
               </button>
             )}
 
@@ -1430,6 +1487,19 @@ export default function DoctorReferralDetailPage() {
         bookingId={referralData?.bookingId}
         formattedToken={referralData?.formattedToken}
         sampleCollectedAt={referral?.sampleCollectedAt}
+      />
+
+      <GenerateReport
+        isOpen={isGenerateReportOpen}
+        onClose={() => setIsGenerateReportOpen(false)}
+        orderId={targetOrderId}
+        patients={referralData?.patients || []}
+        referralData={referralData}
+        bookedTests={tests}
+        onFallbackUploadPdf={handleUploadGeneratedPdfToReferral}
+        onReportUploaded={() => {
+          fetchDetails();
+        }}
       />
     </div>
   );

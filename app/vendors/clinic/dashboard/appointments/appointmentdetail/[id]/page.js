@@ -43,7 +43,9 @@ import {
   Mail,
   Shield,
   ClipboardList,
-  Users
+  Users,
+  Tag,
+  Scissors
 } from 'lucide-react';
 
 import ClinicAPI from '../../../../../../services/ClinicAPI';
@@ -61,6 +63,51 @@ const getMediaUrl = (path) => {
 
 const DOC_PLACEHOLDER = "https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=300&auto=format&fit=crop";
 
+// --- DETERMINISTIC BARCODE SVG HELPER FOR STICKER ---
+const BarcodeGraphic = ({ value = "DI-ORD-000000" }) => {
+  const str = String(value || "DI-ORD-000000");
+  const bars = [];
+  let x = 2;
+
+  // Start guard bars
+  bars.push({ x, w: 2 }); x += 4;
+  bars.push({ x, w: 1 }); x += 3;
+
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    const pattern = [
+      ((code >> 0) & 1) ? 2.5 : 1,
+      ((code >> 1) & 1) ? 2 : 1,
+      ((code >> 2) & 1) ? 2.5 : 1,
+      ((code >> 3) & 1) ? 1.5 : 1,
+    ];
+    pattern.forEach((w, idx) => {
+      if (idx % 2 === 0) {
+        bars.push({ x, w });
+      }
+      x += w + 1.2;
+    });
+  }
+
+  // End guard bars
+  bars.push({ x, w: 1 }); x += 3;
+  bars.push({ x, w: 2 }); x += 4;
+
+  return (
+    <svg
+      viewBox={`0 0 ${Math.ceil(x)} 28`}
+      className="w-full h-7"
+      preserveAspectRatio="none"
+      shapeRendering="crispEdges"
+      aria-label={`Barcode for ${str}`}
+    >
+      {bars.map((b, i) => (
+        <rect key={i} x={b.x} y={0} width={b.w} height={28} fill="#0f172a" />
+      ))}
+    </svg>
+  );
+};
+
 export default function AppointmentDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -73,6 +120,11 @@ export default function AppointmentDetailPage() {
 
   // --- Report PDF Modal State ---
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+
+  // --- Discharge File Sticker Modal State ---
+  const [isStickerModalOpen, setIsStickerModalOpen] = useState(false);
+  const [stickerSize, setStickerSize] = useState('4x3'); // '4x3' | '4x6'
+  const [includeBillingOnSticker, setIncludeBillingOnSticker] = useState(true);
 
   // --- Doctor Assignment / Reassignment Modal State ---
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
@@ -349,6 +401,11 @@ export default function AppointmentDetailPage() {
     }
   };
 
+  // --- 7. Print Discharge File Sticker ---
+  const handlePrintSticker = () => {
+    window.print();
+  };
+
   const isAppointmentClosed =
     dossier?.status?.toLowerCase() === 'completed' ||
     dossier?.status?.toLowerCase() === 'cancelled';
@@ -359,6 +416,22 @@ export default function AppointmentDetailPage() {
 
   return (
     <div className="min-h-screen bg-slate-50/50 max-w-7xl mx-auto text-slate-800 antialiased select-none text-left">
+
+      {/* Dedicated Print CSS when Sticker Modal is Open */}
+      {isStickerModalOpen && (
+        <style>{`
+          @media print {
+            @page {
+              margin: 6mm;
+            }
+            body {
+              background: #ffffff !important;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+          }
+        `}</style>
+      )}
 
       {/* Top Navigation & Action Buttons */}
       <div className="flex items-center justify-between gap-4 mb-6 print:hidden flex-wrap">
@@ -381,6 +454,18 @@ export default function AppointmentDetailPage() {
             >
               <FileText size={16} />
               <span>Generate PDF Report</span>
+            </button>
+          )}
+
+          {/* PRINT DISCHARGE FILE STICKER BUTTON */}
+          {dossier && (
+            <button
+              type="button"
+              onClick={() => setIsStickerModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-sm"
+            >
+              <Tag size={16} />
+              <span>Discharge Sticker</span>
             </button>
           )}
 
@@ -434,7 +519,7 @@ export default function AppointmentDetailPage() {
       </div>
 
       {/* Main Dossier Card Container */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-6 sm:p-9 space-y-7 print:border-none print:shadow-none print:p-0">
+      <div className={`bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-6 sm:p-9 space-y-7 print:border-none print:shadow-none print:p-0 ${isStickerModalOpen ? 'print:hidden' : ''}`}>
 
         {/* Header Record Title */}
         <div className="border-b border-slate-100 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -731,7 +816,7 @@ export default function AppointmentDetailPage() {
                     </div>
                   )}
 
-                  {/* Full Patients List (if multiple or to show exact patient metadata) */}
+                  {/* Full Patients List */}
                   {allPatients.length > 0 && (
                     <div className="space-y-2 pt-1">
                       <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
@@ -1311,7 +1396,7 @@ export default function AppointmentDetailPage() {
                   </div>
                 )}
 
-                {/* Medicines Table / Cards */}
+                {/* Medicines Cards */}
                 {Array.isArray(dossier.clinicPharmacyReferral.medicines) && dossier.clinicPharmacyReferral.medicines.length > 0 && (
                   <div className="space-y-2.5">
                     <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
@@ -1916,7 +2001,16 @@ export default function AppointmentDetailPage() {
                 Return to Facility Admissions
               </button>
 
-              <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <div className="flex items-center gap-2.5 w-full sm:w-auto flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsStickerModalOpen(true)}
+                  className="w-full sm:w-auto px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-white transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2"
+                >
+                  <Tag size={15} />
+                  <span>Print File Sticker</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setIsReportModalOpen(true)}
@@ -1944,6 +2038,385 @@ export default function AppointmentDetailPage() {
       </div>
 
       {/* ========================================================================= */}
+      {/* --- PRINTABLE DISCHARGE FILE STICKER MODAL ---                            */}
+      {/* ========================================================================= */}
+      {isStickerModalOpen && dossier && (() => {
+        const primaryPatient = dossier.patients?.[0] || {};
+        const user = dossier.userId || {};
+        const clinic = typeof dossier.clinicId === 'object' ? dossier.clinicId : null;
+        const doc = typeof dossier.doctorId === 'object' ? dossier.doctorId : null;
+        const breakdown = pendingSettlementInfo?.billingBreakdown;
+
+        const patientName = primaryPatient.patientName || user.name || "Patient";
+        const patientAge = primaryPatient.patientAge ?? "—";
+        const patientGender = primaryPatient.gender || user.gender || "—";
+        const relation = primaryPatient.relation || "SELF";
+
+        const admitDate = dossier.startDate || dossier.appointmentDate;
+        const dischargeDate = dossier.clinicalSummary?.dischargedAt || dossier.endDate;
+        const stayDays = breakdown?.actualStayDays || dossier.stayDuration || 1;
+
+        const hospitalTotal = breakdown?.totalActualBill ?? dossier.totalAmount ?? 0;
+        const pharmacyTotal = dossier.clinicPharmacyReferral?.totalPharmacyAmount ?? 0;
+        const labTotal = dossier.clinicLabReferral?.totalLabAmount ?? dossier.clinicLabReferral?.testsAmount ?? 0;
+
+        return (
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 antialiased print:static print:inset-auto print:block print:p-0 print:bg-transparent"
+            role="dialog"
+          >
+            {/* Backdrop */}
+            <div
+              className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs transition-opacity print:hidden"
+              onClick={() => setIsStickerModalOpen(false)}
+            />
+
+            {/* Modal Container */}
+            <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden z-10 flex flex-col max-h-[94vh] print:shadow-none print:border-none print:rounded-none print:max-w-none print:w-auto print:max-h-none print:overflow-visible">
+
+              {/* Modal Header Controls (Hidden in Print) */}
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3 bg-white shrink-0 print:hidden flex-wrap">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-md border border-slate-200 flex items-center gap-1">
+                      <Scissors size={11} /> Adhesive File Sticker
+                    </span>
+                    <span className="font-mono font-bold text-xs text-slate-500">
+                      {dossier.bookingId}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-black text-slate-900">
+                    Discharge Folder Label Preview
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* Sticker Dimension Toggle */}
+                  <div className="inline-flex rounded-xl bg-slate-100 p-1 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setStickerSize('4x3')}
+                      className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        stickerSize === '4x3'
+                          ? 'bg-white text-slate-900 shadow-2xs font-black'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      4&quot; &times; 3&quot; Compact
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStickerSize('4x6')}
+                      className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        stickerSize === '4x6'
+                          ? 'bg-white text-slate-900 shadow-2xs font-black'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      4&quot; &times; 6&quot; Folder
+                    </button>
+                  </div>
+
+                  {/* Billing Toggle */}
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeBillingOnSticker}
+                      onChange={(e) => setIncludeBillingOnSticker(e.target.checked)}
+                      className="rounded accent-[#3d3f96]"
+                    />
+                    <span>Show Billing</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsStickerModalOpen(false)}
+                    className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Preview Stage */}
+              <div className="p-6 sm:p-8 bg-slate-100/80 overflow-y-auto flex-1 flex flex-col items-center justify-center print:p-0 print:bg-white print:overflow-visible">
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-1.5 print:hidden">
+                  <Scissors size={12} /> Peel &amp; Stick on Patient Discharge Folder ({stickerSize === '4x3' ? '4 in × 3 in' : '4 in × 6 in'})
+                </p>
+
+                {/* ========================================================= */}
+                {/* ACTUAL PRINTABLE STICKER BOX                              */}
+                {/* ========================================================= */}
+                <div
+                  id="discharge-file-sticker"
+                  className={`bg-white text-slate-900 border-2 border-slate-900 rounded-lg overflow-hidden shadow-md print:shadow-none print:rounded-none mx-auto ${
+                    stickerSize === '4x3'
+                      ? 'w-[4in] min-h-[3in] p-2.5'
+                      : 'w-[4in] min-h-[5.5in] p-3.5'
+                  } flex flex-col justify-between text-left`}
+                  style={{ boxSizing: 'border-box' }}
+                >
+                  {/* Top Clinic Header + Label Badge */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2 border-b-2 border-slate-900 pb-1.5">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-black uppercase tracking-tight text-slate-900 leading-tight truncate">
+                          {clinic?.clinicName || clinic?.name || "Medical Care Facility"}
+                        </div>
+                        {clinic && (
+                          <div className="text-[8.5px] font-semibold text-slate-600 leading-tight truncate">
+                            {[clinic.address, clinic.city, clinic.state].filter(Boolean).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[8px] font-black uppercase tracking-wider bg-slate-900 text-white px-1.5 py-0.5 rounded-xs">
+                        {dossier.bookingType === 'Admission' ? 'IPD DISCHARGE FILE' : 'PATIENT FILE'}
+                      </span>
+                    </div>
+
+                    {/* File ID + Status + Crisp SVG Barcode */}
+                    <div className="grid grid-cols-12 gap-2 items-center border border-slate-300 rounded px-2 py-1 bg-slate-50/70">
+                      <div className="col-span-7">
+                        <span className="text-[7.5px] font-black uppercase text-slate-500 block leading-none">
+                          File / Booking ID
+                        </span>
+                        <div className="text-[12px] font-black font-mono tracking-wider text-slate-900 leading-tight mt-0.5">
+                          {dossier.bookingId || appointmentParamId}
+                        </div>
+                        <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                          <span className="text-[7.5px] font-black uppercase px-1 py-0.2 border border-slate-800 rounded-xs text-slate-900">
+                            {dossier.status || 'Confirmed'}
+                          </span>
+                          <span className="text-[7.5px] font-black uppercase px-1 py-0.2 bg-slate-200 rounded-xs text-slate-900">
+                            {dossier.paymentStatus || 'Paid'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="col-span-5 flex flex-col items-end">
+                        <BarcodeGraphic value={dossier.bookingId || appointmentParamId} />
+                        <span className="text-[7px] font-mono text-slate-500 leading-none mt-0.5">
+                          {dossier.bookingId}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Patient Identity Block */}
+                    <div className="border border-slate-300 rounded px-2 py-1.5 space-y-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[7.5px] font-black uppercase text-slate-500 block leading-none">
+                            Patient Name
+                          </span>
+                          <strong className="text-[12px] font-black text-slate-900 leading-tight block truncate">
+                            {patientName}
+                          </strong>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="text-[8.5px] font-black text-slate-900 bg-slate-100 border border-slate-300 px-1.5 py-0.5 rounded-xs">
+                            {patientAge}Y / {patientGender} ({relation})
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5 text-[8.5px] pt-0.5 border-t border-slate-200">
+                        <div className="truncate">
+                          <span className="text-slate-500 font-bold">Ph:</span>{' '}
+                          <span className="font-mono font-black text-slate-900">{user.phone || '—'}</span>
+                        </div>
+                        <div className="text-right truncate">
+                          <span className="text-slate-500 font-bold">Blood:</span>{' '}
+                          <span className="font-black text-slate-900">
+                            {dossier.clinicalSummary?.bloodGroup || 'N/A'}
+                          </span>
+                          {dossier.clinicalSummary?.triagePriority && (
+                            <span className="ml-1 font-black text-slate-700">
+                              • {dossier.clinicalSummary.triagePriority}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Ward / Bed / Dates & Attending Doctor Grid */}
+                    <div className="grid grid-cols-2 gap-1.5 text-[8.5px]">
+                      <div className="border border-slate-300 rounded px-2 py-1">
+                        <span className="text-[7px] font-black uppercase text-slate-500 block leading-none">
+                          Ward &amp; Bed
+                        </span>
+                        <div className="font-black text-slate-900 leading-tight mt-0.5 truncate">
+                          {dossier.wardName || dossier.wardId?.name || 'OPD'} • {dossier.bedNumber || dossier.bedId?.bedNumber || '—'}
+                        </div>
+                        <div className="text-[7.5px] font-semibold text-slate-600 leading-tight">
+                          {dossier.bedBookingType || dossier.consultationType || 'Standard'} • {stayDays} Day(s)
+                        </div>
+                      </div>
+
+                      <div className="border border-slate-300 rounded px-2 py-1">
+                        <span className="text-[7px] font-black uppercase text-slate-500 block leading-none">
+                          Attending Doctor
+                        </span>
+                        <div className="font-black text-slate-900 leading-tight mt-0.5 truncate">
+                          {doc?.name || 'Unassigned'}
+                        </div>
+                        <div className="text-[7.5px] font-semibold text-slate-600 leading-tight truncate">
+                          {[doc?.speciality, doc?.qualification].filter(Boolean).join(' • ') || 'Consultant'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Admission & Discharge Dates Row */}
+                    <div className="grid grid-cols-2 gap-1.5 text-[8.5px] border border-slate-300 rounded px-2 py-1 bg-slate-50/50">
+                      <div>
+                        <span className="text-[7px] font-black uppercase text-slate-500 block leading-none">
+                          Admitted / Appt
+                        </span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {admitDate ? new Date(admitDate).toLocaleDateString() : '—'}
+                          {dossier.appointmentTime ? ` ${dossier.appointmentTime}` : ''}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[7px] font-black uppercase text-slate-500 block leading-none">
+                          Discharge / End Date
+                        </span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {dischargeDate ? new Date(dischargeDate).toLocaleDateString() : '—'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Diagnosis / Clinical Summary */}
+                    <div className="border border-slate-300 rounded px-2 py-1 text-[8.5px]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[7px] font-black uppercase text-slate-500">
+                          Diagnosis / Chief Complaint
+                        </span>
+                        {dossier.clinicalSummary?.treatmentResult && (
+                          <span className="text-[7px] font-black uppercase text-slate-700">
+                            Result: {dossier.clinicalSummary.treatmentResult}
+                          </span>
+                        )}
+                      </div>
+                      <p className={`font-bold text-slate-900 leading-snug ${stickerSize === '4x3' ? 'line-clamp-2' : ''}`}>
+                        {dossier.clinicalSummary?.diagnosis || dossier.clinicalSummary?.chiefComplaint || dossier.bookingReason || 'Under Clinical Observation'}
+                        {dossier.clinicalSummary?.chiefComplaint && dossier.clinicalSummary?.diagnosis
+                          ? ` (${dossier.clinicalSummary.chiefComplaint})`
+                          : ''}
+                      </p>
+                    </div>
+
+                    {/* Extended Details for 4x6 Folder Sticker */}
+                    {stickerSize === '4x6' && (
+                      <div className="space-y-1.5 text-[8.5px]">
+                        {dossier.clinicalSummary?.investigation && (
+                          <div className="border border-slate-300 rounded px-2 py-1">
+                            <span className="text-[7px] font-black uppercase text-slate-500 block leading-none">
+                              Investigations / Labs
+                            </span>
+                            <p className="font-semibold text-slate-800 leading-snug mt-0.5">
+                              {dossier.clinicalSummary.investigation}
+                            </p>
+                          </div>
+                        )}
+
+                        {dossier.clinicalSummary?.doctorSuggestions && (
+                          <div className="border border-slate-300 rounded px-2 py-1">
+                            <span className="text-[7px] font-black uppercase text-slate-500 block leading-none">
+                              Discharge Advice / Suggestions
+                            </span>
+                            <p className="font-semibold text-slate-800 leading-snug mt-0.5">
+                              {dossier.clinicalSummary.doctorSuggestions}
+                            </p>
+                          </div>
+                        )}
+
+                        {Array.isArray(dossier.clinicPharmacyReferral?.medicines) &&
+                          dossier.clinicPharmacyReferral.medicines.length > 0 && (
+                          <div className="border border-slate-300 rounded px-2 py-1">
+                            <span className="text-[7px] font-black uppercase text-slate-500 block leading-none">
+                              Prescribed Medicines ({dossier.clinicPharmacyReferral.medicines.length})
+                            </span>
+                            <p className="font-semibold text-slate-800 leading-snug mt-0.5">
+                              {dossier.clinicPharmacyReferral.medicines
+                                .map((m) => `${m.name} (${m.dose || m.frequency || 'As directed'}, ${m.duration || ''})`)
+                                .join(' • ')}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Optional Financial Clearance Strip */}
+                    {includeBillingOnSticker && (
+                      <div className="border border-slate-800 rounded px-2 py-1 bg-slate-100/70 text-[8px] flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-black uppercase text-slate-600">IPD/Consult:</span>{' '}
+                          <strong className="font-mono text-slate-900">₹{hospitalTotal}</strong>
+                        </div>
+                        <div>
+                          <span className="font-black uppercase text-slate-600">Rx:</span>{' '}
+                          <strong className="font-mono text-slate-900">₹{pharmacyTotal}</strong>
+                        </div>
+                        <div>
+                          <span className="font-black uppercase text-slate-600">Lab:</span>{' '}
+                          <strong className="font-mono text-slate-900">₹{labTotal}</strong>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Sticker Bottom Signature & Timestamp Footer */}
+                  <div className="pt-1.5 mt-1.5 border-t border-dashed border-slate-400 flex items-end justify-between text-[7.5px] text-slate-600">
+                    <div>
+                      <span className="font-mono block">
+                        Printed: {new Date().toLocaleDateString()} {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                      <span className="font-mono text-[7px] text-slate-400">
+                        Ref: {dossier._id}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <div className="w-24 border-b border-slate-700 mb-0.5" />
+                      <span className="font-black uppercase tracking-wider text-slate-800">
+                        Verified / Auth. Sign
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer Actions (Hidden in Print) */}
+              <div className="p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3 shrink-0 print:hidden">
+                <span className="text-[11px] font-bold text-slate-500 hidden sm:inline">
+                  Tip: In Print dialog, set Margins to &ldquo;None&rdquo; or &ldquo;Minimum&rdquo; for thermal/label printers.
+                </span>
+
+                <div className="flex items-center gap-2.5 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setIsStickerModalOpen(false)}
+                    className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200/70 transition-all cursor-pointer"
+                  >
+                    Close
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handlePrintSticker}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-white transition-all cursor-pointer shadow-md"
+                  >
+                    <Printer size={14} />
+                    <span>Print Sticker Now</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========================================================================= */}
       {/* --- CLINICAL DOSSIER PDF REPORT COMPONENT ---                             */}
       {/* ========================================================================= */}
       <Report
@@ -1958,7 +2431,7 @@ export default function AppointmentDetailPage() {
       {/* ========================================================================= */}
       {isSettlementModalOpen && pendingSettlementInfo && (
         <div
-          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased"
+          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased print:hidden"
           role="dialog"
         >
           <div
@@ -2206,7 +2679,7 @@ export default function AppointmentDetailPage() {
       {/* ========================================================================= */}
       {settlementResultData && (
         <div
-          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased"
+          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased print:hidden"
           role="dialog"
         >
           <div
@@ -2259,11 +2732,22 @@ export default function AppointmentDetailPage() {
               </div>
             )}
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-2.5 pt-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setSettlementResultData(null);
+                  setIsStickerModalOpen(true);
+                }}
+                className="flex-1 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              >
+                <Tag size={14} />
+                <span>Print Sticker</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsReportModalOpen(true)}
-                className="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-all"
+                className="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
                 <Printer size={14} />
                 <span>Print Bill</span>
@@ -2271,7 +2755,7 @@ export default function AppointmentDetailPage() {
               <button
                 type="button"
                 onClick={() => setSettlementResultData(null)}
-                className="flex-1 py-3 rounded-2xl bg-[#3d3f96] hover:bg-[#2b2d75] text-white text-xs font-black uppercase tracking-wider shadow-md shadow-indigo-950/15 transition-all"
+                className="flex-1 py-3 rounded-2xl bg-[#3d3f96] hover:bg-[#2b2d75] text-white text-xs font-black uppercase tracking-wider shadow-md shadow-indigo-950/15 transition-all cursor-pointer"
               >
                 Done
               </button>
@@ -2283,7 +2767,7 @@ export default function AppointmentDetailPage() {
       {/* --- DOCTOR ASSIGNMENT / REASSIGNMENT MODAL --- */}
       {isAssignModalOpen && (
         <div
-          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased"
+          className="fixed inset-0 flex items-center justify-center p-4 sm:p-6 z-50 select-none antialiased print:hidden"
           role="dialog"
         >
           {/* Backdrop */}

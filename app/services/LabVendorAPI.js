@@ -750,6 +750,136 @@ const LabVendorAPI = {
 
 
 
+
+
+
+
+
+
+
+
+
+
+    
+
+
+
+    // ==============================================================
+    // LAB REPORT GENERATION & LIMS PDF WORKFLOW
+    // ==============================================================
+
+    // API 1: Load booked tests & sub-parameters for a patient (auto-merges MasterReportTemplate + customParameters)
+    // orderId: LabBooking MongoDB _id or bookingId (e.g., 'ORD-418233252')
+    // patientId: Optional target patient ID (defaults to 'Self')
+    getReportTemplatesForBooking: async (orderId, patientId = 'Self') => {
+        const response = await authApi.get(`/provider/labs/report-templates/booking/${orderId}`, {
+            params: { patientId },
+        });
+        return response.data;
+    },
+
+    // API 2: Search master report templates dropdown (to add extra tests to the LIMS report form)
+    // search: search keyword string (e.g., 'Lipid')
+    searchReportTemplatesDropdown: async (search = '') => {
+        const response = await authApi.get('/provider/labs/report-templates/dropdown', {
+            params: { search },
+        });
+        return response.data;
+    },
+
+    // API 3: Fetch parameter templates for selected extra tests
+    // testNames: comma-separated string or array (e.g., 'Lipid Profile,Complete Blood Count (CBC)' or ['Lipid Profile'])
+    // gender: 'Male' | 'Female' | 'Both' (default: 'Both')
+    getReportTemplatesByTestNames: async (testNames, gender = 'Both') => {
+        const testNamesStr = Array.isArray(testNames) ? testNames.join(',') : testNames;
+        const response = await authApi.get('/provider/labs/report-templates', {
+            params: { testNames: testNamesStr, gender },
+        });
+        return response.data;
+    },
+
+    // API 4: Add or update permanent custom sub-parameters under a LabTest item
+    // payload: { labTestId?: '...', testName?: '...', parameters: [{ name, unit, minRef, maxRef, type, method, machine, interpretation }] }
+    addCustomParameterToLabTest: async (payload) => {
+        const response = await authApi.post('/provider/labs/report-templates/custom-parameter', payload);
+        return response.data;
+    },
+
+    // API 5: Save draft test results & observed parameter readings (auto-transitions status to 'Testing')
+    // orderId: LabBooking MongoDB _id or bookingId
+    // payload: { patientId: 'Self', saveCustomToLabTest: boolean, testValues: [{ testName, mainCategory, parameters: [{ name, value, unit, minRef, maxRef, isCustom }] }] }
+    saveDraftTestResults: async (orderId, payload) => {
+        const response = await authApi.post(`/provider/labs/save-draft/${orderId}`, payload);
+        return response.data;
+    },
+
+    // API 6: Reload saved draft test results for editing
+    // orderId: LabBooking MongoDB _id or bookingId
+    // patientId: Optional target patient ID (defaults to 'Self')
+    getDraftTestResults: async (orderId, patientId = 'Self') => {
+        const response = await authApi.get(`/provider/labs/get-draft/${orderId}`, {
+            params: { patientId },
+        });
+        return response.data;
+    },
+
+    // API 7: Fetch enriched data for client-side 6-page Smart Report 3.0 PDF generation (evaluates NORMAL/ATTENTION & healthScore)
+    // orderId: LabBooking MongoDB _id or bookingId
+    // patientId: Optional target patient ID (defaults to 'Self')
+    getReportDataForPdf: async (orderId, patientId = 'Self') => {
+        const response = await authApi.get(`/provider/labs/get-report-data/${orderId}`, {
+            params: { patientId },
+        });
+        return response.data;
+    },
+
+    // API 8: Upload client-compiled Smart Report PDF to server
+    // orderId: LabBooking MongoDB _id or bookingId
+    // fileOrFormData: raw File/Blob (PDF) or FormData containing 'reportFile'
+    // patientId: Optional target patient ID (defaults to 'Self')
+    uploadClientGeneratedPdf: async (orderId, fileOrFormData, patientId = 'Self') => {
+        let formData;
+        if (fileOrFormData instanceof FormData) {
+            formData = fileOrFormData;
+        } else {
+            formData = new FormData();
+            formData.append('reportFile', fileOrFormData);
+            if (patientId) formData.append('patientId', patientId);
+        }
+
+        const response = await authApi.post(`/provider/labs/upload-client-pdf/${orderId}`, formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    // API 9: Manual direct report file upload (Alternative PDF / Image file upload)
+    // orderId: LabBooking MongoDB _id or bookingId
+    // fileOrFormData: raw File/Blob or FormData containing single report file
+    // patientId: Optional target patient ID (defaults to 'Self')
+    uploadManualReportFile: async (orderId, fileOrFormData, patientId = 'Self') => {
+        let formData;
+        if (fileOrFormData instanceof FormData) {
+            formData = fileOrFormData;
+        } else {
+            formData = new FormData();
+            formData.append('reportFile', fileOrFormData);
+            if (patientId) formData.append('patientId', patientId);
+        }
+
+        const response = await authApi.post(`/provider/labs/upload-report/${orderId}`, formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+
+
+
 }
 
 export default LabVendorAPI;
