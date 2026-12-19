@@ -203,11 +203,10 @@ export default function ManageInHouseOrdersPage() {
               setActiveTab(tab.key);
               setPage(1);
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === tab.key
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === tab.key
                 ? "bg-white text-[#3d3f96] shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
-            }`}
+              }`}
           >
             {tab.label}
           </button>
@@ -237,15 +236,14 @@ export default function ManageInHouseOrdersPage() {
                   setPriorityFilter(priority);
                   setPage(1);
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border whitespace-nowrap ${
-                  isSelected
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border whitespace-nowrap ${isSelected
                     ? priority === "Emergency"
                       ? "bg-rose-600 text-white border-rose-600"
                       : priority === "Urgent"
-                      ? "bg-amber-500 text-white border-amber-500"
-                      : "bg-[#3d3f96] text-white border-[#3d3f96]"
+                        ? "bg-amber-500 text-white border-amber-500"
+                        : "bg-[#3d3f96] text-white border-[#3d3f96]"
                     : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                }`}
+                  }`}
               >
                 {(priority === "Urgent" || priority === "Emergency") && (
                   <Zap
@@ -254,8 +252,8 @@ export default function ManageInHouseOrdersPage() {
                       isSelected
                         ? "fill-white"
                         : priority === "Emergency"
-                        ? "text-rose-500 fill-rose-500"
-                        : "text-amber-500 fill-amber-500"
+                          ? "text-rose-500 fill-rose-500"
+                          : "text-amber-500 fill-amber-500"
                     }
                   />
                 )}
@@ -287,16 +285,16 @@ export default function ManageInHouseOrdersPage() {
 
             const sentDate = item.sentAt
               ? new Date(item.sentAt).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric"
-                })
+                month: "short",
+                day: "numeric",
+                year: "numeric"
+              })
               : "N/A";
             const sentTime = item.sentAt
               ? new Date(item.sentAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit"
-                })
+                hour: "2-digit",
+                minute: "2-digit"
+              })
               : "";
 
             return (
@@ -361,8 +359,8 @@ export default function ManageInHouseOrdersPage() {
                         {item.patient?.gender
                           ? `, ${item.patient.gender})`
                           : item.patient?.age
-                          ? ")"
-                          : ""}
+                            ? ")"
+                            : ""}
                       </span>
 
                       {item.patient?.phone && (
@@ -433,11 +431,10 @@ export default function ManageInHouseOrdersPage() {
 
                     <div className="flex items-center gap-1 justify-start lg:justify-end mt-0.5">
                       <span
-                        className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded border ${
-                          item.paymentStatus === "Paid"
+                        className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded border ${item.paymentStatus === "Paid"
                             ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                             : "bg-slate-100 text-slate-600 border-slate-200"
-                        }`}
+                          }`}
                       >
                         {item.paymentStatus || "Pending"}
                       </span>

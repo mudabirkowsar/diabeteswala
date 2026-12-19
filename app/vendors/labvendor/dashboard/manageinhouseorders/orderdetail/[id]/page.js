@@ -612,12 +612,12 @@ export default function DoctorReferralDetailPage() {
       ? referral.sampleDetails
       : referral.nameOfTest || referral.Vial || referral.sampleQuantity
         ? [
-            {
-              nameOfTest: referral.nameOfTest || 'Sample',
-              Vial: referral.Vial || '---',
-              sampleQuantity: referral.sampleQuantity || '---'
-            }
-          ]
+          {
+            nameOfTest: referral.nameOfTest || 'Sample',
+            Vial: referral.Vial || '---',
+            sampleQuantity: referral.sampleQuantity || '---'
+          }
+        ]
         : [];
 
   const targetOrderId =
@@ -656,15 +656,14 @@ export default function DoctorReferralDetailPage() {
             </span>
 
             <span
-              className={`px-3 py-1 rounded-xl text-xs font-black ${
-                isReportReady
+              className={`px-3 py-1 rounded-xl text-xs font-black ${isReportReady
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : isSampleCollected
                     ? 'bg-purple-50 text-purple-700 border border-purple-200'
                     : referral.status === 'Scheduled'
                       ? 'bg-blue-50 text-blue-700 border border-blue-200'
                       : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}
+                }`}
             >
               Status: {referral.status || 'Sent'}
             </span>
@@ -1014,9 +1013,8 @@ export default function DoctorReferralDetailPage() {
                   return (
                     <tr
                       key={row._id || row.testId || row.packageId || idx}
-                      className={`transition-colors ${
-                        isAvailable ? 'hover:bg-slate-50/70' : 'bg-rose-50/20 text-slate-400'
-                      }`}
+                      className={`transition-colors ${isAvailable ? 'hover:bg-slate-50/70' : 'bg-rose-50/20 text-slate-400'
+                        }`}
                     >
                       <td className="py-3.5 px-4 text-center">
                         <button
@@ -1035,17 +1033,15 @@ export default function DoctorReferralDetailPage() {
 
                       <td className="py-3.5 px-4 font-bold text-slate-800">
                         <div
-                          className={`flex items-center gap-2 ${
-                            !isAvailable ? 'line-through text-slate-400' : ''
-                          }`}
+                          className={`flex items-center gap-2 ${!isAvailable ? 'line-through text-slate-400' : ''
+                            }`}
                         >
                           <span>{row.name}</span>
                           <span
-                            className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${
-                              isPackage
+                            className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${isPackage
                                 ? 'bg-purple-50 text-purple-700 border-purple-200'
                                 : 'bg-indigo-50 text-[#3d3f96] border-indigo-200'
-                            }`}
+                              }`}
                           >
                             {isPackage ? <Package size={9} /> : <FlaskConical size={9} />}
                             {row.itemType || 'LabTest'}
@@ -1125,11 +1121,10 @@ export default function DoctorReferralDetailPage() {
                             onChange={(e) =>
                               handleTestFieldChange(idx, 'testNote', e.target.value)
                             }
-                            className={`w-full px-2 py-1 rounded-lg border text-xs focus:outline-none ${
-                              !isAvailable
+                            className={`w-full px-2 py-1 rounded-lg border text-xs focus:outline-none ${!isAvailable
                                 ? 'border-rose-200 bg-rose-50/40 text-[#EB333C] focus:border-[#EB333C]'
                                 : 'border-slate-200 text-slate-700 focus:border-[#3d3f96]'
-                            }`}
+                              }`}
                           />
                         )}
                       </td>
