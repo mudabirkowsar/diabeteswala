@@ -187,6 +187,15 @@ const UserAPI = {
         return response.data;
     },
 
+    // Get all master diagnostic tests for user (prioritizes lab inventory tests first, followed by remaining tests)
+    // params: { page: 1, limit: 20, search: 'CBC', mainCategory: 'Pathology', category: 'General', gender: 'Both', labId?: '674000112233445566778800' }
+    getUserAllLabTests: async (params = {}) => {
+        const response = await authApi.get('/user/labs/all-tests', {
+            params,
+        });
+        return response.data;
+    },
+
     // 2. Get single test medical details & nearby offering labs sorted by distance
     // location: { lat: 30.7046, lng: 76.7179 } (optional GPS coordinates)
     getMasterTestDetails: async (id, location = {}) => {
@@ -198,6 +207,15 @@ const UserAPI = {
     // params: { page: 1, search: 'Diabetic', category: 'Full CBC' }
     getStandardPackages: async (params = {}) => {
         const response = await publicApi.get('/user/labs/standard-packages', {
+            params,
+        });
+        return response.data;
+    },
+
+    // Get all diagnostic packages for user (prioritizes lab inventory packages first, including custom bundles, followed by master packages)
+    // params: { page: 1, limit: 20, search: 'Diabetes', mainCategory: 'Pathology', category: 'Diabetes', gender: 'Both', labId?: '674000112233445566778800' }
+    getUserAllLabPackages: async (params = {}) => {
+        const response = await authApi.get('/user/labs/all-packages', {
             params,
         });
         return response.data;
