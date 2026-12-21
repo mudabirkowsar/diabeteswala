@@ -397,6 +397,16 @@ const UserAPI = {
         // data: { lat: 30.7046, lng: 76.7179, search: "" }
         const response = await authApi.post('/user/pharmacy/list', data);
         return response.data;
+    }, 
+
+    // Get full pharmacy profile, delivery charges, recent reviews & inventory medicines
+    // id: Pharmacy MongoDB _id (e.g., '67e001122334455667788990')
+    // params: { search?: 'Dolo', category?: 'Fever & Pain', onlyOtc?: true, lat?: 30.7046, lng?: 76.7179, includeOutOfStock?: true, page?: 1, limit?: 20 }
+    getPharmacyDetailsWithMedicines: async (id, params = {}) => {
+        const response = await publicApi.get(`/user/pharmacy/details-with-medicines/${id}`, {
+            params,
+        });
+        return response.data;
     },
 
     // --- Step 5: Estimate Rx Prices (Optional) ---
