@@ -15,6 +15,7 @@ import LabPromotion from './homePageComponents/LabPromotion'
 import DiabetesScienceHub from './homePageComponents/DiabetesScienceHub'
 import WayChooseDiabetesWala from './homePageComponents/WayChooseDiabetesWala'
 import AmbulancesList from './homePageComponents/commonComponents/AmbulancesList'
+import NearbyLabs from './homePageComponents/commonComponents/NearbyLabs'
 import AbulancePromoBanner from './homePageComponents/AmbulancePromoBanner'
 
 function page() {
@@ -34,6 +35,7 @@ function page() {
       <WayChooseDiabetesWala />
       {/* <HealthMetricsStrip /> */}
       <ClinicShowcase />
+      {/* <NearbyLabs /> */}
       <LabPromotion />
       {/* <LabBookingBanner/> */}
       {/* <DiabetesScienceHub /> */}

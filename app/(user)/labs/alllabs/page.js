@@ -403,8 +403,8 @@ function AllLabsPage() {
                                 type="button"
                                 onClick={() => setShowMobileFilters((prev) => !prev)}
                                 className={`h-11 px-3.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 transition-all ${showMobileFilters || activeExtraFiltersCount > 0
-                                        ? "bg-indigo-50 border-[#3d3f96]/30 text-[#3d3f96]"
-                                        : "bg-slate-50 border-slate-200/80 text-slate-700"
+                                    ? "bg-indigo-50 border-[#3d3f96]/30 text-[#3d3f96]"
+                                    : "bg-slate-50 border-slate-200/80 text-slate-700"
                                     }`}
                             >
                                 <SlidersHorizontal size={14} />
@@ -431,8 +431,8 @@ function AllLabsPage() {
                                     setPage(1);
                                 }}
                                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 border transition-all ${isHomeCollection
-                                        ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm"
-                                        : "bg-slate-50 text-slate-600 border-slate-200"
+                                    ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm"
+                                    : "bg-slate-50 text-slate-600 border-slate-200"
                                     }`}
                             >
                                 <Home size={11} />
@@ -445,8 +445,8 @@ function AllLabsPage() {
                                     setPage(1);
                                 }}
                                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 border transition-all ${isRapidService
-                                        ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm"
-                                        : "bg-slate-50 text-slate-600 border-slate-200"
+                                    ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm"
+                                    : "bg-slate-50 text-slate-600 border-slate-200"
                                     }`}
                             >
                                 <Zap size={11} />
@@ -459,8 +459,8 @@ function AllLabsPage() {
                                     setPage(1);
                                 }}
                                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 border transition-all ${is24x7Only
-                                        ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm"
-                                        : "bg-slate-50 text-slate-600 border-slate-200"
+                                    ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm"
+                                    : "bg-slate-50 text-slate-600 border-slate-200"
                                     }`}
                             >
                                 <Clock size={11} />
@@ -606,8 +606,8 @@ function AllLabsPage() {
                                         setPage(1);
                                     }}
                                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all cursor-pointer ${isHomeCollection
-                                            ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-[#3d3f96]/20"
-                                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                        ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-[#3d3f96]/20"
+                                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                                         }`}
                                 >
                                     <Home size={13} />
@@ -620,8 +620,8 @@ function AllLabsPage() {
                                         setPage(1);
                                     }}
                                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all cursor-pointer ${isRapidService
-                                            ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-[#3d3f96]/20"
-                                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                        ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-[#3d3f96]/20"
+                                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                                         }`}
                                 >
                                     <Zap size={13} />
@@ -634,8 +634,8 @@ function AllLabsPage() {
                                         setPage(1);
                                     }}
                                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all cursor-pointer ${is24x7Only
-                                            ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-[#3d3f96]/20"
-                                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                        ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-[#3d3f96]/20"
+                                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                                         }`}
                                 >
                                     <Clock size={13} />
@@ -993,8 +993,8 @@ function AllLabsPage() {
                                                 type="button"
                                                 onClick={() => handlePageChange(pageNum)}
                                                 className={`min-w-[38px] h-10 px-2.5 rounded-xl text-xs font-extrabold transition-all ${pageNum === meta.currentPage
-                                                        ? "bg-[#3d3f96] text-white shadow-sm shadow-[#3d3f96]/25"
-                                                        : "text-slate-600 hover:bg-slate-100"
+                                                    ? "bg-[#3d3f96] text-white shadow-sm shadow-[#3d3f96]/25"
+                                                    : "text-slate-600 hover:bg-slate-100"
                                                     }`}
                                             >
                                                 {pageNum}
