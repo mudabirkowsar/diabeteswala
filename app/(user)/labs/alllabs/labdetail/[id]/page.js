@@ -611,8 +611,8 @@ function LabDetailPage() {
                                     type="button"
                                     onClick={() => setActiveTab(t.key)}
                                     className={`flex-1 sm:flex-initial px-3.5 sm:px-5 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${activeTab === t.key
-                                            ? "bg-[#3d3f96] text-white shadow-sm shadow-[#3d3f96]/25"
-                                            : "text-slate-600 hover:text-slate-900"
+                                        ? "bg-[#3d3f96] text-white shadow-sm shadow-[#3d3f96]/25"
+                                        : "text-slate-600 hover:text-slate-900"
                                         }`}
                                 >
                                     {t.label}
@@ -666,8 +666,8 @@ function LabDetailPage() {
                                         type="button"
                                         onClick={() => setMainCategory(cat)}
                                         className={`flex-1 py-2 px-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer ${active
-                                                ? "bg-[#3d3f96] text-white shadow-sm"
-                                                : "text-slate-600 hover:text-slate-900"
+                                            ? "bg-[#3d3f96] text-white shadow-sm"
+                                            : "text-slate-600 hover:text-slate-900"
                                             }`}
                                     >
                                         {cat}
