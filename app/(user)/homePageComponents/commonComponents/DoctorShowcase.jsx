@@ -162,7 +162,7 @@ function DoctorShowcase() {
                         {doc.experienceYears ? `${doc.experienceYears}+ Yrs` : doc.experience || '10+ Yrs'} Exp
                       </span>
                       <div className="flex items-center gap-0.5 text-red-500 bg-red-50 px-1 py-0.5 rounded text-[8px] sm:text-[9px] font-bold uppercase shrink-0">
-                        <CheckCircle2 size={9} className="fill-red-100 sm:w-2.5 sm:h-2.5" /> 
+                        <CheckCircle2 size={9} className="fill-red-100 sm:w-2.5 sm:h-2.5" />
                         <span className="hidden sm:inline">{doc.dutyStatus === 'On Duty' || doc.isOnline ? 'Live' : 'Verified'}</span>
                       </div>
                     </div>
@@ -178,21 +178,21 @@ function DoctorShowcase() {
                     <div className="mt-2 sm:mt-3 flex flex-wrap gap-1 items-center">
                       {(doc.isOnlineAvailable || doc.consultationStatus?.online) && (
                         <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[8px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 bg-indigo-50/70 text-indigo-700 rounded-md sm:rounded-lg border border-indigo-100/40">
-                          <Video size={9} strokeWidth={2.5} className="sm:w-2.5 sm:h-2.5" /> 
+                          <Video size={9} strokeWidth={2.5} className="sm:w-2.5 sm:h-2.5" />
                           <span className="hidden sm:inline">Telehealth</span>
                           <span className="sm:hidden">Online</span>
                         </span>
                       )}
                       {(doc.isClinicAvailable || doc.consultationStatus?.clinic) && (
                         <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[8px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 bg-red-50/70 text-red-500 rounded-md sm:rounded-lg border border-red-100/40">
-                          <MapPin size={9} strokeWidth={2.5} className="sm:w-2.5 sm:h-2.5" /> 
+                          <MapPin size={9} strokeWidth={2.5} className="sm:w-2.5 sm:h-2.5" />
                           <span className="hidden sm:inline">In-Person</span>
                           <span className="sm:hidden">Clinic</span>
                         </span>
                       )}
                       {(doc.isHomeAvailable || doc.consultationStatus?.home) && (
                         <span className="inline-flex items-center gap-0.5 sm:gap-1 text-[8px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 sm:py-1 bg-amber-50/70 text-amber-700 rounded-md sm:rounded-lg border border-amber-100/40">
-                          <Home size={9} strokeWidth={2.5} className="sm:w-2.5 sm:h-2.5" /> 
+                          <Home size={9} strokeWidth={2.5} className="sm:w-2.5 sm:h-2.5" />
                           <span className="hidden sm:inline">Home Visit</span>
                           <span className="sm:hidden">Home</span>
                         </span>

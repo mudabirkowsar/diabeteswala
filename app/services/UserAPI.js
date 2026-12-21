@@ -176,8 +176,29 @@ const UserAPI = {
         return response.data;
     },
 
+
+
     //Lab APIs
 
+// 1. Get all diagnostic labs sorted by user location (nearby first with live GPS radius & filters)
+    // Access: Public
+    // payload: { lat?: 30.698396, lng?: 76.6857, city?: 'Mohali', strictCity?: false, state?: 'Punjab', country?: 'India', search?: '', isHomeCollectionAvailable?: true, isRapidServiceAvailable?: true, is24x7?: false, page?: 1, limit?: 20 }
+    getPublicNearbyLabs: async (payload = {}) => {
+        const response = await publicApi.post('/user/labs/nearby', payload);
+        return response.data;
+    },
+
+    // 2. Get single lab full details + all active inventory tests, packages, delivery charges & reviews
+    // Access: Public
+    // id: Laboratory MongoDB _id (e.g., '674000112233445566778800')
+    // params: { lat?: 30.698396, lng?: 76.6857, search?: '', mainCategory?: 'Pathology', testType?: 'Home Collection' | 'Walk-In' | 'Both' }
+    getPublicLabFullDetails: async (id, params = {}) => {
+        const response = await publicApi.get(`/user/labs/public-details/${id}`, {
+            params,
+        });
+        return response.data;
+    },
+    
     // 1. Get standard platform tests catalog (paginated, with search & department filters)
     // params: { page: 1, limit: 20, search: 'CBC', mainCategory: 'Pathology' }
     getStandardCatalogTests: async (params = {}) => {

@@ -343,8 +343,8 @@ const Navbar = () => {
               >
                 <div
                   className={`p-1.5 rounded-xl transition-all duration-200 ${isActive
-                      ? 'bg-[#3d3f96]/10 text-[#3d3f96] scale-105 shadow-sm'
-                      : 'text-slate-500 group-hover:text-slate-800'
+                    ? 'bg-[#3d3f96]/10 text-[#3d3f96] scale-105 shadow-sm'
+                    : 'text-slate-500 group-hover:text-slate-800'
                     }`}
                 >
                   {tab.icon}
@@ -586,10 +586,10 @@ const Navbar = () => {
                 <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${isComplete
-                        ? 'bg-emerald-500'
-                        : percentage >= 50
-                          ? 'bg-gradient-to-r from-[#3d3f96] to-indigo-500'
-                          : 'bg-amber-500'
+                      ? 'bg-emerald-500'
+                      : percentage >= 50
+                        ? 'bg-gradient-to-r from-[#3d3f96] to-indigo-500'
+                        : 'bg-amber-500'
                       }`}
                     style={{ width: `${percentage}%` }}
                   />

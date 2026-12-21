@@ -1,13 +1,13 @@
 "use client";
 import React from 'react';
 import { motion } from 'framer-motion';
-import { 
-  Beaker, 
-  Microscope, 
-  FileText, 
-  Activity, 
-  Dna, 
-  ShieldCheck, 
+import {
+  Beaker,
+  Microscope,
+  FileText,
+  Activity,
+  Dna,
+  ShieldCheck,
   ArrowRight,
   Info
 } from 'lucide-react';
@@ -39,8 +39,8 @@ const LabScienceInsights = () => {
 
   return (
     <section className="py-20 bg-[#fcfdfe]">
-      <div className="max-w-[1400px] mx-auto px-6">
-        
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
+
         {/* --- HEADER SECTION --- */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center mb-20">
           <motion.div
@@ -64,16 +64,16 @@ const LabScienceInsights = () => {
           {/* Info Highlight Box */}
           <div className="bg-[#3d3f96] rounded-[3rem] p-10 text-white relative overflow-hidden shadow-2xl shadow-indigo-100">
             <div className="absolute top-0 right-0 p-8 opacity-10">
-                <FileText size={100} />
+              <FileText size={100} />
             </div>
             <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Info size={20} className="text-blue-300" /> Why Labs Matter
+              <Info size={20} className="text-blue-300" /> Why Labs Matter
             </h3>
             <p className="text-blue-100/70 leading-relaxed font-medium text-sm">
-                Hormonal imbalances like <span className="text-white font-bold">Hyperinsulinemia</span> often go undetected for years. Our specialized lab panels are designed to catch these shifts early, allowing for faster reversal and better long-term outcomes.
+              Hormonal imbalances like <span className="text-white font-bold">Hyperinsulinemia</span> often go undetected for years. Our specialized lab panels are designed to catch these shifts early, allowing for faster reversal and better long-term outcomes.
             </p>
             <div className="mt-8 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-blue-300">
-                <ShieldCheck size={16} /> NABL Accredited Partner Labs
+              <ShieldCheck size={16} /> NABL Accredited Partner Labs
             </div>
           </div>
         </div>
@@ -81,7 +81,7 @@ const LabScienceInsights = () => {
         {/* --- LAB MARKER CARDS --- */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {labMarkers.map((marker, index) => (
-            <motion.div 
+            <motion.div
               key={index}
               whileHover={{ y: -10 }}
               className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-2xl hover:shadow-slate-100 transition-all duration-500"
@@ -102,14 +102,14 @@ const LabScienceInsights = () => {
 
         {/* --- BOTTOM CTA --- */}
         <div className="mt-16 text-center">
-            <div className="inline-block p-1 bg-slate-100 rounded-2xl">
-                <button className="bg-white text-[#3d3f96] px-8 py-4 rounded-xl font-black text-sm flex items-center gap-3 hover:bg-[#3d3f96] hover:text-white transition-all shadow-sm">
-                    Book a Specialized Diabetes Panel <ArrowRight size={18} />
-                </button>
-            </div>
-            <p className="mt-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                Free Home Sample Collection Included
-            </p>
+          <div className="inline-block p-1 bg-slate-100 rounded-2xl">
+            <button className="bg-white text-[#3d3f96] px-8 py-4 rounded-xl font-black text-sm flex items-center gap-3 hover:bg-[#3d3f96] hover:text-white transition-all shadow-sm">
+              Book a Specialized Diabetes Panel <ArrowRight size={18} />
+            </button>
+          </div>
+          <p className="mt-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+            Free Home Sample Collection Included
+          </p>
         </div>
 
       </div>
