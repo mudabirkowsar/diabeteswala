@@ -35,7 +35,7 @@ function page() {
       <WayChooseDiabetesWala />
       {/* <HealthMetricsStrip /> */}
       <ClinicShowcase />
-      {/* <NearbyLabs /> */}
+      <NearbyLabs />
       <LabPromotion />
       {/* <LabBookingBanner/> */}
       {/* <DiabetesScienceHub /> */}

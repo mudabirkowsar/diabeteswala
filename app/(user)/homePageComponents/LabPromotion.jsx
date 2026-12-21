@@ -120,7 +120,7 @@ const LabPromotion = () => {
             {/* CTA + Offer Badge */}
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
               <Link 
-                href="/lab-tests" 
+                href="/labs/allpackages" 
                 className="group bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black px-7 py-4 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-3 shadow-lg shadow-emerald-500/20 transition-all active:scale-95"
               >
                 <Beaker size={18} />
