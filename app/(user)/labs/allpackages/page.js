@@ -341,11 +341,10 @@ function AllLabPackagesContent() {
               <button
                 type="button"
                 onClick={() => setShowMobileFilters((prev) => !prev)}
-                className={`h-10 sm:h-11 px-3 sm:px-3.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 transition-all ${
-                  showMobileFilters || activeDrawerFiltersCount > 0
+                className={`h-10 sm:h-11 px-3 sm:px-3.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 transition-all ${showMobileFilters || activeDrawerFiltersCount > 0
                     ? "bg-indigo-50 border-[#3d3f96]/30 text-[#3d3f96]"
                     : "bg-slate-50 border-slate-200/80 text-slate-700"
-                }`}
+                  }`}
               >
                 <SlidersHorizontal size={14} />
                 <span className="hidden sm:inline">Filters</span>
@@ -356,9 +355,8 @@ function AllLabPackagesContent() {
                 )}
                 <ChevronDown
                   size={14}
-                  className={`transition-transform duration-200 ${
-                    showMobileFilters ? "rotate-180" : ""
-                  }`}
+                  className={`transition-transform duration-200 ${showMobileFilters ? "rotate-180" : ""
+                    }`}
                 />
               </button>
             </div>
@@ -372,11 +370,10 @@ function AllLabPackagesContent() {
                     key={item}
                     type="button"
                     onClick={() => handleMainCategoryChange(item)}
-                    className={`flex-1 py-1.5 sm:py-2 px-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all ${
-                      active
+                    className={`flex-1 py-1.5 sm:py-2 px-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition-all ${active
                         ? "bg-[#3d3f96] text-white shadow-sm shadow-[#3d3f96]/25"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     {item}
                   </button>
@@ -486,11 +483,10 @@ function AllLabPackagesContent() {
                     key={item}
                     type="button"
                     onClick={() => handleMainCategoryChange(item)}
-                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition-all ${
-                      active
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition-all ${active
                         ? "bg-[#3d3f96] text-white shadow-sm shadow-[#3d3f96]/25"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     {item}
                   </button>
@@ -537,9 +533,8 @@ function AllLabPackagesContent() {
 
           {/* Active Filter Chips & Desktop Per-Page */}
           <div
-            className={`flex-wrap items-center justify-between gap-2.5 pt-1 ${
-              !hasActiveFilters ? "hidden lg:flex" : "flex"
-            }`}
+            className={`flex-wrap items-center justify-between gap-2.5 pt-1 ${!hasActiveFilters ? "hidden lg:flex" : "flex"
+              }`}
           >
             <div className="flex flex-wrap items-center gap-2">
               {labId && (
@@ -692,8 +687,8 @@ function AllLabPackagesContent() {
                   pkg.standardMRP > effectivePrice;
                 const discountPercent = hasDiscount
                   ? Math.round(
-                      ((pkg.standardMRP - effectivePrice) / pkg.standardMRP) * 100
-                    )
+                    ((pkg.standardMRP - effectivePrice) / pkg.standardMRP) * 100
+                  )
                   : 0;
 
                 const isBookable = Boolean(
@@ -712,11 +707,10 @@ function AllLabPackagesContent() {
                   <motion.div
                     key={targetId}
                     variants={cardVariants}
-                    className={`min-w-0 bg-white rounded-2xl sm:rounded-3xl border p-3 sm:p-5 lg:p-6 shadow-[0_6px_20px_rgba(0,0,0,0.03)] sm:shadow-[0_10px_30px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_40px_rgba(61,63,150,0.08)] sm:hover:-translate-y-1 transition-all duration-300 group flex flex-col justify-between ${
-                      isBookable
+                    className={`min-w-0 bg-white rounded-2xl sm:rounded-3xl border p-3 sm:p-5 lg:p-6 shadow-[0_6px_20px_rgba(0,0,0,0.03)] sm:shadow-[0_10px_30px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_40px_rgba(61,63,150,0.08)] sm:hover:-translate-y-1 transition-all duration-300 group flex flex-col justify-between ${isBookable
                         ? "border-slate-200/80"
                         : "border-slate-200/60 bg-slate-50/30"
-                    }`}
+                      }`}
                   >
                     <div className="min-w-0">
                       {/* Top Icon & Category / Custom Badges */}
@@ -816,9 +810,8 @@ function AllLabPackagesContent() {
                             {pkg.testNames.slice(0, 3).map((testName, idx) => (
                               <span
                                 key={idx}
-                                className={`text-[9px] sm:text-[10px] font-bold bg-indigo-50/60 text-[#3d3f96] border border-indigo-100/50 px-1.5 sm:px-2 py-0.5 rounded-md truncate max-w-full sm:max-w-[150px] ${
-                                  idx >= 2 ? "hidden sm:inline-block" : ""
-                                }`}
+                                className={`text-[9px] sm:text-[10px] font-bold bg-indigo-50/60 text-[#3d3f96] border border-indigo-100/50 px-1.5 sm:px-2 py-0.5 rounded-md truncate max-w-full sm:max-w-[150px] ${idx >= 2 ? "hidden sm:inline-block" : ""
+                                  }`}
                               >
                                 {testName}
                               </span>
@@ -899,11 +892,10 @@ function AllLabPackagesContent() {
                         >
                           <button
                             type="button"
-                            className={`w-full min-h-[36px] sm:min-h-[42px] py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition-all active:scale-95 ${
-                              isBookable
+                            className={`w-full min-h-[36px] sm:min-h-[42px] py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition-all active:scale-95 ${isBookable
                                 ? "bg-[#3d3f96] hover:bg-[#2d2f75] text-white shadow-sm sm:shadow-md shadow-[#3d3f96]/20"
                                 : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                            }`}
+                              }`}
                           >
                             <span className="sm:hidden truncate">
                               {isBookable ? "Book" : "Details"}
@@ -973,11 +965,10 @@ function AllLabPackagesContent() {
                         key={pageNum}
                         type="button"
                         onClick={() => handlePageChange(pageNum)}
-                        className={`min-w-[38px] h-10 px-2.5 rounded-xl text-xs font-extrabold transition-all ${
-                          pageNum === meta.currentPage
+                        className={`min-w-[38px] h-10 px-2.5 rounded-xl text-xs font-extrabold transition-all ${pageNum === meta.currentPage
                             ? "bg-[#3d3f96] text-white shadow-sm shadow-[#3d3f96]/25"
                             : "text-slate-600 hover:bg-slate-100"
-                        }`}
+                          }`}
                       >
                         {pageNum}
                       </button>
@@ -1107,9 +1098,8 @@ function AllLabPackagesContent() {
                         </div>
 
                         <Link
-                          href={`/labs/packagedetail/${
-                            selectedPkgForLabs.packageId || selectedPkgForLabs._id
-                          }?labId=${lab.labId}`}
+                          href={`/labs/packagedetail/${selectedPkgForLabs.packageId || selectedPkgForLabs._id
+                            }?labId=${lab.labId}`}
                         >
                           <button
                             type="button"
