@@ -180,7 +180,7 @@ const UserAPI = {
 
     //Lab APIs
 
-// 1. Get all diagnostic labs sorted by user location (nearby first with live GPS radius & filters)
+    // 1. Get all diagnostic labs sorted by user location (nearby first with live GPS radius & filters)
     // Access: Public
     // payload: { lat?: 30.698396, lng?: 76.6857, city?: 'Mohali', strictCity?: false, state?: 'Punjab', country?: 'India', search?: '', isHomeCollectionAvailable?: true, isRapidServiceAvailable?: true, is24x7?: false, page?: 1, limit?: 20 }
     getPublicNearbyLabs: async (payload = {}) => {
@@ -198,7 +198,7 @@ const UserAPI = {
         });
         return response.data;
     },
-    
+
     // 1. Get standard platform tests catalog (paginated, with search & department filters)
     // params: { page: 1, limit: 20, search: 'CBC', mainCategory: 'Pathology' }
     getStandardCatalogTests: async (params = {}) => {
@@ -397,7 +397,7 @@ const UserAPI = {
         // data: { lat: 30.7046, lng: 76.7179, search: "" }
         const response = await authApi.post('/user/pharmacy/list', data);
         return response.data;
-    }, 
+    },
 
     // Get full pharmacy profile, delivery charges, recent reviews & inventory medicines
     // id: Pharmacy MongoDB _id (e.g., '67e001122334455667788990')
@@ -459,6 +459,25 @@ const UserAPI = {
     // ===================================================
     getAllProducts: async (params) => {
         const response = await publicApi.get('/user/pharmacy/standard-list', { params });
+        return response.data;
+    },
+
+
+    // 1. Get global active BOGO / Combo offers across all pharmacies (live in-stock items with FEFO pricing)
+    // Access: Public
+    // page: Page number (fixed 25 items per page, defaults to 1)
+    getGlobalActiveComboOffers: async (page = 1) => {
+        const response = await publicApi.get('/user/pharmacy/global-combo-offers', {
+            params: { page },
+        });
+        return response.data;
+    },
+
+    // 2. Get full details of a specific combo offer (includes pharmacy profile & medicine clinical information)
+    // Access: Public
+    // offerId: MongoDB _id of PharmacyComboOffer (e.g., '67f223344556677889900222')
+    getComboOfferDetails: async (offerId) => {
+        const response = await publicApi.get(`/user/pharmacy/combo-offers/details/${offerId}`);
         return response.data;
     },
 

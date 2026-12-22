@@ -6,6 +6,7 @@ import HighestDiscountMedicines from '../homePageComponents/commonComponents/Hig
 import NearbyPharmacies from '../homePageComponents/commonComponents/NearbyPharmacies'
 import CGMDevices from './components/CGMDevices'
 import SkinCare from './components/SkinCare'
+import BOGOoffers from './components/BOGOoffers'
 
 function page() {
   return (
@@ -13,6 +14,7 @@ function page() {
       <Hero />
       <MedicineShowcase />
       <LatestAddedMedicines />
+      <BOGOoffers />
       <SkinCare />
       <HighestDiscountMedicines />
       <CGMDevices />
