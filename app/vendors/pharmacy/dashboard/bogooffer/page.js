@@ -126,7 +126,7 @@ export default function PharmacyComboOffersPage() {
         setInventoryLoading(true);
         try {
             const params = search.trim() ? { search: search.trim() } : {};
-            const response = await PharmacyVendorAPI.getMyInventoryBatches(params);
+            const response = await PharmacyVendorAPI.getStoreMedicineInventory(params);
             if (response && response.success) {
                 setInventoryBatches(response.data || []);
             } else {

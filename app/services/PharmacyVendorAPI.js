@@ -531,8 +531,10 @@ const PharmacyVendorAPI = {
 
 
     // --- 1. Fetch Store Medicine Inventory ---
-    getStoreMedicineInventory: async () => {
-        const response = await authApi.get('/provider/pharmacy/inventory/my-list');
+    getStoreMedicineInventory: async (params = {}) => {
+        const response = await authApi.get('/provider/pharmacy/inventory/my-list', {
+            params,
+        });
         return response.data;
     },
 
@@ -693,15 +695,6 @@ const PharmacyVendorAPI = {
     // offerId: PharmacyComboOffer MongoDB _id
     deleteComboOffer: async (offerId) => {
         const response = await authApi.delete(`/provider/pharmacy/combo-offers/${offerId}`);
-        return response.data;
-    },
-
-    // 6. Fetch store inventory batches with search (useful to pick target medicineId for combo offers)
-    // params: { search?: 'Shelcal' }
-    getMyInventoryBatches: async (params = {}) => {
-        const response = await authApi.get('/provider/pharmacy/inventory/my-list', {
-            params,
-        });
         return response.data;
     },
 
