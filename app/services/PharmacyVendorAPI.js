@@ -626,6 +626,88 @@ const PharmacyVendorAPI = {
 
 
 
+
+
+
+
+
+    // ==========================================
+    // PHARMACY COMBO / BOGO OFFERS ENDPOINTS
+    // ==========================================
+
+    // 1. Create / Deploy a new Buy-X-Get-Y (BOGO) Combo Offer
+    // payload: FormData containing campaignDisplayName, medicineId, buyQty, getFreeQty, startDate, expiryDate, projectedPromoMargin, and images[] (files)
+    // Note: Accepts raw FormData or plain Object (auto-converts to FormData)
+    createComboOffer: async (payload) => {
+        let formData;
+        if (payload instanceof FormData) {
+            formData = payload;
+        } else {
+            formData = new FormData();
+            Object.keys(payload).forEach((key) => {
+                if (key === 'images' && Array.isArray(payload.images)) {
+                    payload.images.forEach((file) => formData.append('images', file));
+                } else if (payload[key] !== undefined && payload[key] !== null) {
+                    formData.append(key, payload[key]);
+                }
+            });
+        }
+
+        const response = await authApi.post('/provider/pharmacy/combo-offers', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    // 2. Get all combo / BOGO offers created by the logged-in pharmacy (sorted newest first)
+    getMyComboOffers: async () => {
+        const response = await authApi.get('/provider/pharmacy/combo-offers/my-offers');
+        return response.data;
+    },
+
+    // 3. Toggle combo offer active/paused status
+    // offerId: PharmacyComboOffer MongoDB _id
+    toggleComboOfferStatus: async (offerId) => {
+        const response = await authApi.patch(`/provider/pharmacy/combo-offers/${offerId}/toggle`);
+        return response.data;
+    },
+
+    // 4. Update campaign details and optionally replace images
+    // offerId: PharmacyComboOffer MongoDB _id
+    // payload: FormData (if uploading new images) or JSON object { campaignDisplayName, buyQty, getFreeQty, startDate, expiryDate, isActive }
+    updateComboOffer: async (offerId, payload) => {
+        const isFormData = payload instanceof FormData;
+        const response = await authApi.put(
+            `/provider/pharmacy/combo-offers/${offerId}`,
+            payload,
+            {
+                headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+            }
+        );
+        return response.data;
+    },
+
+    // 5. Permanently delete a combo offer
+    // offerId: PharmacyComboOffer MongoDB _id
+    deleteComboOffer: async (offerId) => {
+        const response = await authApi.delete(`/provider/pharmacy/combo-offers/${offerId}`);
+        return response.data;
+    },
+
+    // 6. Fetch store inventory batches with search (useful to pick target medicineId for combo offers)
+    // params: { search?: 'Shelcal' }
+    getMyInventoryBatches: async (params = {}) => {
+        const response = await authApi.get('/provider/pharmacy/inventory/my-list', {
+            params,
+        });
+        return response.data;
+    },
+
+
+
+
 }
 
 export default PharmacyVendorAPI;
