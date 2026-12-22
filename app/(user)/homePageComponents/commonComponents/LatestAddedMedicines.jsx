@@ -2,17 +2,16 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Sparkles,
   ChevronRight,
   ArrowRight,
   Heart,
   AlertCircle,
   RotateCcw,
-  ShieldCheck,
   FileText,
   BadgePercent
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import UserAPI from '../../../services/UserAPI'; // Adjust relative path as needed
 import { useNotification } from '../../../context/NotificationContext'; // Adjust path as needed
 
@@ -28,7 +27,7 @@ const containerVariants = {
 };
 
 const cardVariants = {
-  hidden: { opacity: 0, y: 25 },
+  hidden: { opacity: 0, y: 20 },
   visible: {
     opacity: 1,
     y: 0,
@@ -46,6 +45,7 @@ const FALLBACK_IMAGES = [
 ];
 
 function LatestAddedMedicines() {
+  const router = useRouter();
   const { showNotification } = useNotification();
   const [medicines, setMedicines] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -85,7 +85,7 @@ function LatestAddedMedicines() {
   };
 
   return (
-    <section className="py-12 sm:py-16 lg:py-20 bg-[#fafbfe]">
+    <section className="py-12 sm:py-16 lg:py-4 bg-gradient-to-b from-white to-[#fdfeff]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
 
         {/* --- HEADER BLOCK --- */}
@@ -119,17 +119,22 @@ function LatestAddedMedicines() {
 
         {/* --- LOADING SKELETONS --- */}
         {loading && (
-          <div className="flex overflow-x-auto gap-3 sm:gap-6 pb-6 sm:pb-10 scrollbar-none px-1">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
+          <div className="flex overflow-x-auto gap-4 sm:gap-5 pb-6 sm:pb-10 scrollbar-none px-1">
+            {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="flex-none w-[calc(50%-6px)] min-w-[calc(50%-6px)] max-w-[calc(50%-6px)] sm:w-[270px] sm:min-w-[270px] bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3 sm:p-5 flex flex-col space-y-3 animate-pulse"
+                className="flex-none w-[300px] sm:w-[390px] bg-white rounded-xl border border-slate-200/80 p-3 flex gap-3.5 animate-pulse"
               >
-                <div className="w-full h-36 sm:h-48 bg-slate-100 rounded-xl sm:rounded-2xl" />
-                <div className="h-3 bg-slate-200 rounded w-1/4" />
-                <div className="h-4 bg-slate-200 rounded w-3/4" />
-                <div className="h-3 bg-slate-100 rounded w-1/2" />
-                <div className="h-8 bg-slate-200 rounded-xl w-full mt-3" />
+                <div className="w-[105px] sm:w-[130px] h-[145px] sm:h-[160px] bg-slate-100 rounded-lg shrink-0" />
+                <div className="flex-1 flex flex-col justify-between py-1">
+                  <div className="space-y-2">
+                    <div className="h-3 bg-slate-200 rounded w-1/3" />
+                    <div className="h-4 bg-slate-200 rounded w-4/5" />
+                    <div className="h-3 bg-slate-100 rounded w-1/2" />
+                    <div className="h-5 bg-slate-100 rounded w-full" />
+                  </div>
+                  <div className="h-8 bg-slate-200 rounded-lg w-full mt-3" />
+                </div>
               </div>
             ))}
           </div>
@@ -137,7 +142,7 @@ function LatestAddedMedicines() {
 
         {/* --- ERROR STATE --- */}
         {!loading && error && (
-          <div className="flex flex-col items-center justify-center py-12 px-4 rounded-3xl bg-rose-50/60 border border-rose-100">
+          <div className="flex flex-col items-center justify-center py-12 px-4 rounded-xl bg-rose-50/60 border border-rose-100">
             <AlertCircle className="text-rose-500 mb-3" size={32} />
             <h3 className="text-base font-black text-slate-800">Unable to load new arrivals</h3>
             <p className="text-xs text-slate-500 mt-1 max-w-sm text-center">
@@ -148,19 +153,19 @@ function LatestAddedMedicines() {
 
         {/* --- EMPTY STATE --- */}
         {!loading && !error && medicines.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-12 px-4 rounded-3xl bg-white border border-slate-100">
+          <div className="flex flex-col items-center justify-center py-12 px-4 rounded-xl bg-white border border-slate-200/80">
             <p className="text-sm font-bold text-slate-500">No recently added medicines found.</p>
           </div>
         )}
 
-        {/* --- MEDICINES CAROUSEL --- */}
+        {/* --- MEDICINES CAROUSEL (HORIZONTAL SPLIT CARD STYLE) --- */}
         {!loading && !error && medicines.length > 0 && (
           <motion.div
             variants={containerVariants}
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: "-40px" }}
-            className="flex overflow-x-auto gap-3 sm:gap-6 pb-6 sm:pb-10 
+            className="flex overflow-x-auto gap-4 sm:gap-5 pb-6 sm:pb-10 
               [&::-webkit-scrollbar]:hidden 
               [-ms-overflow-style:none] 
               [scrollbar-width:none]
@@ -176,116 +181,121 @@ function LatestAddedMedicines() {
                 <motion.div
                   key={medicineId || index}
                   variants={cardVariants}
-                  className="flex-none w-[calc(50%-6px)] min-w-[calc(50%-6px)] max-w-[calc(50%-6px)] sm:w-[270px] sm:min-w-[270px] sm:max-w-[270px] bg-white rounded-2xl sm:rounded-3xl border border-slate-200/70 hover:border-indigo-200 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_16px_36px_rgba(61,63,150,0.1)] hover:-translate-y-1.5 transition-all duration-300 group flex flex-col justify-between overflow-hidden snap-start"
+                  onClick={() => router.push(`/pharmacy/productdetail/${medicineId}`)}
+                  className="flex-none w-[305px] sm:w-[395px] bg-white rounded-xl border border-slate-200/80 hover:border-[#3d3f96]/40 shadow-[0_3px_14px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_32px_rgba(61,63,150,0.11)] hover:-translate-y-0.5 transition-all duration-300 group flex overflow-hidden snap-start cursor-pointer"
                 >
-                  {/* Top Preview Card Area */}
-                  <div className="relative h-36 sm:h-48 w-full bg-[#f6f8fb] overflow-hidden">
-                    <img
-                      src={productImage}
-                      alt={med.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                      loading="lazy"
-                    />
+                  {/* Left Framed Media Panel */}
+                  <div className="relative w-[112px] sm:w-[142px] shrink-0 bg-slate-50/80 border-r border-slate-100 p-2 flex flex-col">
+                    <div className="relative w-full h-full min-h-[152px] sm:min-h-[168px] rounded-lg overflow-hidden bg-white border border-slate-100">
+                      <img
+                        src={productImage}
+                        alt={med.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        loading="lazy"
+                      />
 
-                    {/* Top Badges (Discount + Prescription Status) */}
-                    <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-1 z-10">
+                      {/* Discount Tag */}
                       {hasDiscount && (
-                        <span className="inline-flex items-center gap-1 bg-gradient-to-r from-rose-500 to-pink-600 text-white text-[8px] sm:text-[9px] font-black px-1.5 sm:px-2 py-0.5 rounded-md shadow-sm uppercase tracking-wider">
-                          <BadgePercent size={10} />
+                        <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-0.5 bg-rose-600 text-white text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded shadow-sm uppercase tracking-wide">
+                          <BadgePercent size={9} />
                           {med.discont_percent} OFF
                         </span>
                       )}
 
-                      {/* Rx status pill */}
-                      {isRxRequired ? (
-                        <span className="inline-flex items-center gap-0.5 bg-amber-500/90 backdrop-blur-sm text-white text-[7px] sm:text-[8px] font-black px-1.5 py-0.5 rounded-md shadow-sm uppercase">
-                          <FileText size={9} />
-                          Rx Req
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-0.5 bg-emerald-600/90 backdrop-blur-sm text-white text-[7px] sm:text-[8px] font-black px-1.5 py-0.5 rounded-md shadow-sm uppercase">
-                          OTC
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Wishlist Button */}
-                    <button
-                      type="button"
-                      aria-label="Add to wishlist"
-                      className="absolute top-2 right-2 sm:top-3 sm:right-3 p-1.5 sm:p-2 bg-white/80 hover:bg-white backdrop-blur-md rounded-lg sm:rounded-xl text-slate-400 hover:text-rose-500 hover:scale-105 active:scale-95 transition-all shadow-sm"
-                    >
-                      <Heart size={13} className="sm:w-[15px] sm:h-[15px] stroke-[2.5]" />
-                    </button>
-
-                    {/* Return Allowed Indicator */}
-                    {med.isReturnAllowed && (
-                      <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-white/95 backdrop-blur-sm px-1.5 sm:px-2 py-0.5 rounded-md flex items-center gap-1 border border-slate-100 shadow-xs">
-                        <RotateCcw size={9} className="text-indigo-600" />
-                        <span className="text-[8px] sm:text-[9px] font-bold text-slate-700">Returns Accepted</span>
+                      {/* Rx / OTC Pill */}
+                      <div className="absolute bottom-1.5 left-1.5">
+                        {isRxRequired ? (
+                          <span className="inline-flex items-center gap-0.5 bg-amber-500/95 backdrop-blur-sm text-white text-[7px] sm:text-[8px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase">
+                            <FileText size={8} />
+                            Rx Req
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 bg-emerald-600/95 backdrop-blur-sm text-white text-[7px] sm:text-[8px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase">
+                            OTC
+                          </span>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
 
-                  {/* Body Content Area */}
-                  <div className="p-3 sm:p-4 lg:p-5 flex flex-col flex-grow min-w-0">
-                    {/* Primary Indication / Category Tag */}
-                    <div className="flex items-center gap-1 min-w-0 mb-1">
-                      <span className="text-[8px] sm:text-[9px] font-black text-indigo-600 bg-indigo-50/70 px-1.5 py-0.5 rounded uppercase tracking-wider truncate">
-                        {med.primary_use || "General Care"}
-                      </span>
-                    </div>
-
-                    {/* Medicine Name */}
-                    <h3
-                      className="text-xs sm:text-sm font-black text-slate-900 group-hover:text-[#3d3f96] transition-colors line-clamp-1 leading-snug mt-0.5"
-                      title={med.name}
-                    >
-                      {med.name}
-                    </h3>
-
-                    {/* Manufacturer & Salt */}
-                    <p className="text-[8px] sm:text-[9px] text-slate-400 font-semibold truncate mt-0.5">
-                      By {med.manufacturers || "Healthcare Ltd"}
-                    </p>
-
-                    <p
-                      className="text-[8px] sm:text-[9px] text-slate-500 font-medium truncate mt-1 bg-slate-50 p-1 rounded border border-slate-100/80"
-                      title={med.salt_composition}
-                    >
-                      🧪 {med.salt_composition || "Active formulation"}
-                    </p>
-
-                    {/* Pricing */}
-                    <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
-                      <span className="text-sm sm:text-base md:text-lg font-black text-slate-900 leading-none">
-                        ₹{med.best_price}
-                      </span>
-                      {parseFloat(med.mrp) > parseFloat(med.best_price) && (
-                        <span className="text-[9px] sm:text-[11px] text-slate-400 line-through font-bold">
-                          ₹{med.mrp}
+                  {/* Right Content Column */}
+                  <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col justify-between">
+                    <div>
+                      {/* Top Row: Category Tag + Wishlist Button */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[8px] sm:text-[9px] font-black text-[#3d3f96] bg-indigo-50 px-2 py-0.5 rounded uppercase tracking-wider truncate">
+                          {med.primary_use || "General Care"}
                         </span>
-                      )}
+
+                        <button
+                          type="button"
+                          aria-label="Add to wishlist"
+                          onClick={(e) => e.stopPropagation()}
+                          className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-500 transition-colors shrink-0"
+                        >
+                          <Heart size={13} className="stroke-[2.5]" />
+                        </button>
+                      </div>
+
+                      {/* Medicine Name */}
+                      <h3
+                        className="text-xs sm:text-sm font-black text-slate-900 group-hover:text-[#3d3f96] transition-colors line-clamp-1 leading-snug mt-1.5"
+                        title={med.name}
+                      >
+                        {med.name}
+                      </h3>
+
+                      {/* Manufacturer */}
+                      <p className="text-[9px] sm:text-[10px] text-slate-400 font-semibold truncate mt-0.5">
+                        By {med.manufacturers || "Healthcare Ltd"}
+                      </p>
+
+                      {/* Salt Composition */}
+                      <p
+                        className="text-[9px] sm:text-[10px] text-slate-600 font-medium truncate mt-2 bg-slate-50 px-2 py-1 rounded-md border border-slate-100"
+                        title={med.salt_composition}
+                      >
+                        🧪 {med.salt_composition || "Active formulation"}
+                      </p>
+
+                      {/* Packaging & Return Indicator */}
+                      <div className="flex items-center justify-between gap-2 mt-2">
+                        <span className="text-[9px] sm:text-[10px] text-slate-400 font-medium truncate">
+                          {med.packaging || "1 unit per pack"}
+                        </span>
+                        {med.isReturnAllowed && (
+                          <span className="inline-flex items-center gap-0.5 text-[8px] sm:text-[9px] font-bold text-indigo-600 shrink-0">
+                            <RotateCcw size={9} />
+                            Returnable
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    {/* Packaging Detail */}
-                    <span className="text-[8px] sm:text-[9px] text-slate-400 font-medium mt-0.5">
-                      {med.packaging || "1 unit per pack"}
-                    </span>
+                    {/* Bottom Pricing + Compact CTA Row */}
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="flex items-baseline gap-1.5 flex-wrap min-w-0">
+                        <span className="text-sm sm:text-base font-black text-slate-900 leading-none">
+                          ₹{med.best_price}
+                        </span>
+                        {parseFloat(med.mrp) > parseFloat(med.best_price) && (
+                          <span className="text-[9px] sm:text-[11px] text-slate-400 line-through font-bold">
+                            ₹{med.mrp}
+                          </span>
+                        )}
+                      </div>
 
-                    {/* Action Button */}
-                    <Link
-                      href={`/pharmacy/productdetail/${medicineId}`}
-                      className="block w-full mt-3 min-w-0"
-                    >
-                      <button className="w-full bg-[#3d3f96] hover:bg-[#2f3177] text-white py-2 sm:py-2.5 px-3 rounded-xl font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1.5 shadow-[0_6px_16px_rgba(61,63,150,0.18)] hover:shadow-[0_8px_20px_rgba(61,63,150,0.26)] active:scale-[0.98] transition-all group/btn">
-                        <span>View Details</span>
+                      <button
+                        type="button"
+                        className="bg-indigo-50 group-hover:bg-[#3d3f96] text-[#3d3f96] group-hover:text-white py-1.5 px-3 rounded-lg font-bold text-[10px] sm:text-xs inline-flex items-center gap-1 transition-all shrink-0 cursor-pointer"
+                      >
+                        <span>View</span>
                         <ArrowRight
                           size={12}
-                          className="group-hover/btn:translate-x-1 transition-transform stroke-[2.5]"
+                          className="group-hover:translate-x-0.5 transition-transform stroke-[2.5]"
                         />
                       </button>
-                    </Link>
+                    </div>
                   </div>
                 </motion.div>
               );

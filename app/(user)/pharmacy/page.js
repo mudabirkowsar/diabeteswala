@@ -4,6 +4,8 @@ import MedicineShowcase from '../homePageComponents/commonComponents/MedicineSho
 import LatestAddedMedicines from '../homePageComponents/commonComponents/LatestAddedMedicines'
 import HighestDiscountMedicines from '../homePageComponents/commonComponents/HighestDiscountMedicines'
 import NearbyPharmacies from '../homePageComponents/commonComponents/NearbyPharmacies'
+import CGMDevices from './components/CGMDevices'
+import SkinCare from './components/SkinCare'
 
 function page() {
   return (
@@ -11,8 +13,11 @@ function page() {
       <Hero />
       <MedicineShowcase />
       <LatestAddedMedicines />
+      <SkinCare />
       <HighestDiscountMedicines />
+      <CGMDevices />
       <NearbyPharmacies />
+
     </>
   )
 }
