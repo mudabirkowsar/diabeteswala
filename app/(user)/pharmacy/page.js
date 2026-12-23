@@ -9,6 +9,7 @@ import SkinCare from './components/SkinCare'
 import BOGOoffers from './components/BOGOoffers'
 import AddBanners from './components/AddBanners'
 import DiabeticFoodBanner from './components/DiabeticFoodBanner'
+import PharmaBrandPartners from './components/PharmaBrandPartners'
 
 function page() {
   return (
@@ -18,6 +19,7 @@ function page() {
       <MedicineShowcase />
       <DiabeticFoodBanner />
       <LatestAddedMedicines />
+      <PharmaBrandPartners />
       <BOGOoffers />
       <SkinCare />
       <HighestDiscountMedicines />

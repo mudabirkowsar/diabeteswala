@@ -128,7 +128,7 @@ function CGMDevices() {
     };
 
     return (
-        <section className="py-12 sm:py-16 bg-gradient-to-b from-white to-[#fdfeff]">
+        <section className="py-0 sm:py-0 bg-gradient-to-b from-white to-[#fdfeff]">
             <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
                 {/* --- HEADER BLOCK --- */}
                 <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8">
@@ -172,8 +172,8 @@ function CGMDevices() {
                                 type="button"
                                 onClick={() => setActiveType(type.value)}
                                 className={`px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${isSelected
-                                        ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-indigo-900/15"
-                                        : "bg-white text-slate-600 border-slate-200 hover:border-indigo-200 hover:text-[#3d3f96]"
+                                    ? "bg-[#3d3f96] text-white border-[#3d3f96] shadow-sm shadow-indigo-900/15"
+                                    : "bg-white text-slate-600 border-slate-200 hover:border-indigo-200 hover:text-[#3d3f96]"
                                     }`}
                             >
                                 {type.label}
@@ -311,8 +311,8 @@ function CGMDevices() {
                                                     handleToggleWishlist(e, deviceId, device.title)
                                                 }
                                                 className={`absolute top-2.5 right-2.5 p-2 rounded-lg backdrop-blur-md border transition-all shadow-xs cursor-pointer ${isWishlisted
-                                                        ? "bg-rose-50 text-rose-500 border-rose-200"
-                                                        : "bg-white/90 hover:bg-white text-slate-400 hover:text-rose-500 border-slate-200/70"
+                                                    ? "bg-rose-50 text-rose-500 border-rose-200"
+                                                    : "bg-white/90 hover:bg-white text-slate-400 hover:text-rose-500 border-slate-200/70"
                                                     }`}
                                             >
                                                 <Heart

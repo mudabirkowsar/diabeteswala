@@ -119,7 +119,7 @@ function LatestAddedMedicines() {
 
         {/* --- LOADING SKELETONS --- */}
         {loading && (
-          <div className="flex overflow-x-auto gap-4 sm:gap-5 pb-6 sm:pb-10 scrollbar-none px-1">
+          <div className="flex overflow-x-auto gap-4 sm:gap-5 pb-3 sm:pb-3 scrollbar-none px-1">
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
