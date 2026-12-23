@@ -7,12 +7,16 @@ import NearbyPharmacies from '../homePageComponents/commonComponents/NearbyPharm
 import CGMDevices from './components/CGMDevices'
 import SkinCare from './components/SkinCare'
 import BOGOoffers from './components/BOGOoffers'
+import AddBanners from './components/AddBanners'
+import DiabeticFoodBanner from './components/DiabeticFoodBanner'
 
 function page() {
   return (
     <>
       <Hero />
+      <AddBanners />
       <MedicineShowcase />
+      <DiabeticFoodBanner />
       <LatestAddedMedicines />
       <BOGOoffers />
       <SkinCare />

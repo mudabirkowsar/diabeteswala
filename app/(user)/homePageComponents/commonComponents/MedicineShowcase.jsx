@@ -92,7 +92,7 @@ const MedicineShowcase = () => {
   };
 
   return (
-    <section className="py-12 sm:py-16 lg:py-6 bg-gradient-to-b from-white to-[#fdfeff]">
+    <section className="py-12 sm:py-16 lg:py-5 bg-gradient-to-b from-white to-[#fdfeff]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
 
         {/* --- HEADER BLOCK --- */}
