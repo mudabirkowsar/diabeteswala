@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
     MapPin,
     Navigation,
     Star,
-    Clock,
     Truck,
     ShieldCheck,
     ArrowRight,
@@ -18,14 +17,13 @@ import {
     Store,
     Plus,
     ExternalLink,
-    Camera,
 } from "lucide-react";
 import UserAPI from "../../../services/UserAPI"; // Adjust relative path as needed
 
 const FALLBACK_PHARMACY_IMAGE =
     "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?q=80&w=700&auto=format&fit=crop";
 
-function NearbyPharmacies() {
+function NearbyPharmacies({ speedSeconds = 34 }) {
     const router = useRouter();
 
     const [coords, setCoords] = useState({ lat: undefined, lng: undefined });
@@ -70,7 +68,7 @@ function NearbyPharmacies() {
         return `${baseUrl}${cleanPath}`;
     };
 
-    // Fetch nearby pharmacies and show top 4
+    // Fetch nearby pharmacies (up to 12 for rich marquee rotation)
     const fetchNearbyPharmacies = useCallback(async () => {
         if (!coordsReady) return;
 
@@ -88,7 +86,7 @@ function NearbyPharmacies() {
 
             if (res && res.success) {
                 const list = res.data || [];
-                setPharmacies(list.slice(0, 4));
+                setPharmacies(list.slice(0, 12));
                 setTotalCount(res.count ?? list.length);
             } else {
                 setError(true);
@@ -129,11 +127,41 @@ function NearbyPharmacies() {
         );
     };
 
+    // Ensure at least 6 cards in base loop so 6 cards always fill the row cleanly
+    const marqueeList = useMemo(() => {
+        if (!pharmacies.length) return [];
+        const base = [];
+        while (base.length < 6) {
+            base.push(...pharmacies);
+        }
+        return [...base, ...base];
+    }, [pharmacies]);
+
     return (
-        <section className="py-12 sm:py-16 bg-gradient-to-b from-white via-[#f9faff] to-white">
-            <div className="max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-10 xl:px-16">
+        <section className="py-12 sm:py-16 lg:py-10 bg-gradient-to-b from-white via-[#f9faff] to-white overflow-hidden select-none">
+            {/* Scoped Continuous Marquee Keyframes */}
+            <style>{`
+                @keyframes nearbyPharmacyMarquee {
+                    0% {
+                        transform: translateX(0%);
+                    }
+                    100% {
+                        transform: translateX(-50%);
+                    }
+                }
+                .nearby-pharmacy-track {
+                    display: flex;
+                    width: max-content;
+                    animation: nearbyPharmacyMarquee ${speedSeconds}s linear infinite;
+                }
+                .nearby-pharmacy-wrapper:hover .nearby-pharmacy-track {
+                    animation-play-state: paused;
+                }
+            `}</style>
+
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
                 {/* --- HEADER --- */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6 mb-7 sm:mb-10 pb-5 border-b border-slate-200/70">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6 mb-7 sm:mb-9">
                     <div className="min-w-0">
                         <div className="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-200/70 px-3 py-1 rounded-full mb-2.5">
                             <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
@@ -144,11 +172,11 @@ function NearbyPharmacies() {
                             </span>
                         </div>
 
-                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight leading-none">
                             Trusted Local <span className="text-[#3d3f96]">Pharmacy Stores</span>
                         </h2>
-                        <p className="text-slate-500 text-xs sm:text-sm font-medium mt-1.5 max-w-2xl">
-                            Visit a nearby licensed medical store or order doorstep delivery directly from verified neighborhood pharmacies.
+                        <p className="text-slate-500 text-xs sm:text-sm font-medium mt-1.5 sm:mt-2">
+                            Visit a nearby licensed medical store or order doorstep delivery from verified neighborhood pharmacies
                         </p>
                     </div>
 
@@ -157,7 +185,7 @@ function NearbyPharmacies() {
                             type="button"
                             onClick={handleDetectLocation}
                             disabled={detectingGps}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#3d3f96] bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 px-3.5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer active:scale-95 disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#3d3f96] bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 px-3.5 py-2.5 rounded-xl shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-60"
                         >
                             {detectingGps ? (
                                 <Loader2 size={14} className="animate-spin text-[#3d3f96]" />
@@ -175,29 +203,28 @@ function NearbyPharmacies() {
 
                         <Link
                             href="/pharmacy/allpharmacies"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#3d3f96] hover:bg-slate-900 px-4 py-2.5 rounded-xl shadow-md shadow-[#3d3f96]/15 transition-all active:scale-95"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#3d3f96] hover:bg-red-500 px-4 py-2.5 rounded-xl shadow-md shadow-[#3d3f96]/15 transition-all active:scale-95"
                         >
-                            <span>All Pharmacies</span>
+                            <span>
+                                {totalCount > 0 ? `All ${totalCount}+ Stores` : "All Pharmacies"}
+                            </span>
                             <ArrowRight size={14} />
                         </Link>
                     </div>
                 </div>
 
-                {/* --- LOADING SKELETON (4 Storefront Cards) --- */}
+                {/* --- LOADING SKELETON (6 Compact Cards in a Row) --- */}
                 {loading && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                        {[1, 2, 3, 4].map((n) => (
+                    <div className="flex overflow-hidden gap-3.5 py-2">
+                        {[1, 2, 3, 4, 5, 6].map((n) => (
                             <div
                                 key={n}
-                                className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/70 p-3.5 sm:p-5 flex gap-4 animate-pulse"
+                                className="w-[185px] sm:w-[198px] xl:w-[206px] shrink-0 bg-white rounded-2xl border border-slate-200/70 p-2.5 space-y-2.5 animate-pulse"
                             >
-                                <div className="w-24 h-24 sm:w-40 sm:h-40 rounded-2xl bg-slate-100 shrink-0" />
-                                <div className="flex-1 space-y-3 py-1">
-                                    <div className="h-4 bg-slate-200 rounded w-2/3" />
-                                    <div className="h-3 bg-slate-100 rounded w-full" />
-                                    <div className="h-6 bg-slate-100 rounded-lg w-1/2" />
-                                    <div className="h-9 bg-slate-200 rounded-xl w-full mt-2" />
-                                </div>
+                                <div className="w-full h-28 bg-slate-100 rounded-xl" />
+                                <div className="h-3.5 bg-slate-200 rounded w-3/4" />
+                                <div className="h-3 bg-slate-100 rounded w-1/2" />
+                                <div className="h-8 bg-slate-200 rounded-lg w-full mt-2" />
                             </div>
                         ))}
                     </div>
@@ -234,206 +261,163 @@ function NearbyPharmacies() {
                     </div>
                 )}
 
-                {/* --- 4 PHARMACY STOREFRONT CARDS (2x2 Grid on Tablet/Desktop, Clean Store Rows on Mobile) --- */}
+                {/* --- 6-PER-ROW CONTINUOUSLY MOVING PHARMACY CARDS --- */}
                 {!loading && !error && pharmacies.length > 0 && (
-                    <>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                            {pharmacies.map((pharmacy) => {
+                    <div className="nearby-pharmacy-wrapper relative w-full overflow-hidden py-3">
+                        {/* Soft Left & Right Edge Fades */}
+                        <div className="pointer-events-none hidden sm:block absolute inset-y-0 left-0 w-10 lg:w-14 bg-gradient-to-r from-[#fbfcff] via-[#fbfcff]/80 to-transparent z-10" />
+                        <div className="pointer-events-none hidden sm:block absolute inset-y-0 right-0 w-10 lg:w-14 bg-gradient-to-l from-[#fbfcff] via-[#fbfcff]/80 to-transparent z-10" />
+
+                        <div className="nearby-pharmacy-track">
+                            {marqueeList.map((pharmacy, idx) => {
                                 const distanceLabel =
                                     pharmacy.distance && pharmacy.distance !== "N/A"
-                                        ? `${pharmacy.distance} km away`
-                                        : "Distance N/A";
-                                const galleryCount = pharmacy.documents?.pharmacyImages?.length || 0;
+                                        ? `${pharmacy.distance} km`
+                                        : "Nearby";
                                 const mapsUrl =
                                     pharmacy.location?.lat && pharmacy.location?.lng
                                         ? `https://www.google.com/maps/search/?api=1&query=${pharmacy.location.lat},${pharmacy.location.lng}`
                                         : null;
 
                                 return (
-                                    <article
-                                        key={pharmacy._id}
-                                        onClick={() =>
-                                            router.push(`/pharmacy/allpharmacies/pharmacydetail/${pharmacy._id}`)
-                                        }
-                                        className="group bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3.5 sm:p-4 lg:p-5 shadow-[0_8px_24px_rgba(15,23,42,0.03)] hover:shadow-[0_18px_40px_rgba(61,63,150,0.10)] hover:border-indigo-200 transition-all duration-300 cursor-pointer flex flex-col justify-between gap-3.5"
+                                    <div
+                                        key={`${pharmacy._id || "store"}-${idx}`}
+                                        className="px-1.5 sm:px-2 shrink-0"
                                     >
-                                        {/* Top Row: Storefront Image + Store Info */}
-                                        <div className="flex gap-3.5 sm:gap-4 lg:gap-5 min-w-0">
-                                            {/* Left Storefront Thumbnail */}
-                                            <div className="relative w-24 h-24 sm:w-36 sm:h-36 lg:w-40 lg:h-40 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 shrink-0">
+                                        <article
+                                            onClick={() =>
+                                                router.push(
+                                                    `/pharmacy/allpharmacies/pharmacydetail/${pharmacy._id}`
+                                                )
+                                            }
+                                            className="group w-[184px] sm:w-[198px] xl:w-[206px] bg-white rounded-2xl border border-slate-200/80 hover:border-[#3d3f96]/50 shadow-[0_6px_18px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_28px_rgba(61,63,150,0.12)] hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer flex flex-col justify-between"
+                                        >
+                                            {/* Top Compact Image */}
+                                            <div className="relative h-28 sm:h-32 w-full bg-slate-100 overflow-hidden">
                                                 <img
                                                     src={getImageSrc(pharmacy.profileImage)}
                                                     alt={pharmacy.name || "Pharmacy Store"}
-                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                                                     onError={(e) => {
                                                         e.currentTarget.src = FALLBACK_PHARMACY_IMAGE;
                                                     }}
+                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                                                    loading="lazy"
                                                 />
-                                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
+                                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-black/15" />
 
-                                                {/* Pharmacy Green Medical Cross Emblem */}
-                                                <div
-                                                    className="absolute top-2 left-2 w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-md border border-white/30"
-                                                    title="Licensed Pharmacy"
-                                                >
-                                                    <Plus size={14} strokeWidth={3.5} />
-                                                </div>
+                                                {/* Top-Left: Open / 24x7 Status */}
+                                                <span className="absolute top-2 left-2 inline-flex items-center gap-1 bg-white/95 backdrop-blur-sm text-slate-900 px-2 py-0.5 rounded-md text-[9px] font-black shadow-xs">
+                                                    <span
+                                                        className={`w-1.5 h-1.5 rounded-full ${
+                                                            pharmacy.isOnline
+                                                                ? "bg-emerald-500 animate-pulse"
+                                                                : "bg-slate-400"
+                                                        }`}
+                                                    />
+                                                    {pharmacy.is24x7
+                                                        ? "24/7"
+                                                        : pharmacy.isOnline
+                                                            ? "Open"
+                                                            : "Store"}
+                                                </span>
 
-                                                {/* Gallery Count */}
-                                                {galleryCount > 0 && (
-                                                    <span className="hidden sm:inline-flex items-center gap-1 absolute top-2 right-2 bg-slate-900/75 backdrop-blur-md text-white px-2 py-0.5 rounded-md text-[9px] font-bold">
-                                                        <Camera size={9} />
-                                                        {galleryCount}
-                                                    </span>
-                                                )}
+                                                {/* Top-Right: Rating */}
+                                                <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 bg-white/95 backdrop-blur-sm text-slate-900 px-1.5 py-0.5 rounded-md text-[9px] font-black shadow-xs">
+                                                    <Star
+                                                        size={9}
+                                                        fill="currentColor"
+                                                        className="text-amber-500"
+                                                    />
+                                                    {pharmacy.rating ?? 4.8}
+                                                </span>
 
-                                                {/* Store Online / 24x7 Status */}
-                                                <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
-                                                    <span className="inline-flex items-center gap-1 bg-white/95 text-slate-900 px-2 py-0.5 rounded-md text-[9px] font-extrabold shadow-sm truncate">
-                                                        <span
-                                                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${pharmacy.isOnline
-                                                                    ? "bg-emerald-500 animate-pulse"
-                                                                    : "bg-slate-400"
-                                                                }`}
-                                                        />
-                                                        {pharmacy.is24x7 ? "24/7" : pharmacy.isOnline ? "Open" : "Store"}
-                                                    </span>
-                                                </div>
+                                                {/* Bottom-Left: Distance Pill */}
+                                                <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 bg-[#3d3f96]/90 backdrop-blur-sm text-white px-2 py-0.5 rounded-md text-[9px] font-bold">
+                                                    <Navigation size={9} />
+                                                    {distanceLabel}
+                                                </span>
                                             </div>
 
-                                            {/* Right Store Identity */}
-                                            <div className="flex-1 min-w-0 flex flex-col justify-between">
+                                            {/* Compact Body */}
+                                            <div className="p-3 flex flex-col justify-between flex-1">
                                                 <div>
-                                                    {/* Top Metadata: Distance + Rating */}
-                                                    <div className="flex items-center justify-between gap-2 mb-1">
-                                                        <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-extrabold text-[#3d3f96] bg-indigo-50 px-2 py-0.5 rounded-md truncate">
-                                                            <Navigation size={10} className="shrink-0" />
-                                                            {distanceLabel}
-                                                        </span>
-
-                                                        <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200/60 text-slate-900 px-2 py-0.5 rounded-lg text-[10px] sm:text-xs font-black shrink-0">
-                                                            <Star size={11} fill="currentColor" className="text-amber-500" />
-                                                            <span>{pharmacy.rating ?? 4.8}</span>
-                                                            <span className="text-slate-400 font-semibold hidden sm:inline">
-                                                                ({pharmacy.totalReviews ?? 0})
-                                                            </span>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Store Name */}
                                                     <h3
-                                                        className="text-sm sm:text-lg font-black text-slate-900 group-hover:text-[#3d3f96] transition-colors line-clamp-1 sm:line-clamp-2 leading-snug mt-1 break-words"
+                                                        className="text-xs sm:text-[13px] font-black text-slate-900 group-hover:text-[#3d3f96] transition-colors truncate"
                                                         title={pharmacy.name}
                                                     >
                                                         {pharmacy.name}
                                                     </h3>
 
-                                                    {/* Store Address */}
-                                                    <div className="flex items-start gap-1.5 text-slate-500 mt-1.5">
-                                                        <MapPin size={13} className="text-rose-500 shrink-0 mt-0.5" />
-                                                        <p className="text-[11px] sm:text-xs font-medium leading-snug line-clamp-2">
-                                                            {pharmacy.address ? `${pharmacy.address}, ` : ""}
-                                                            {pharmacy.city}
-                                                            {pharmacy.state ? `, ${pharmacy.state}` : ""}
+                                                    <div className="flex items-center gap-1 text-slate-500 mt-1">
+                                                        <MapPin
+                                                            size={11}
+                                                            className="text-red-500 shrink-0"
+                                                        />
+                                                        <p className="text-[10px] font-medium truncate">
+                                                            {pharmacy.city || pharmacy.address || "Verified Store"}
                                                         </p>
+                                                    </div>
+
+                                                    {/* Compact Facility Tag */}
+                                                    <div className="flex items-center gap-1.5 mt-2">
+                                                        {pharmacy.isHomeDeliveryAvailable ? (
+                                                            <span className="inline-flex items-center gap-1 bg-indigo-50 text-[#3d3f96] px-1.5 py-0.5 rounded text-[9px] font-bold">
+                                                                <Truck size={9} />
+                                                                Delivery
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded text-[9px] font-bold">
+                                                                <ShieldCheck size={9} />
+                                                                Licensed
+                                                            </span>
+                                                        )}
+
+                                                        <span className="text-[9px] font-semibold text-slate-400 truncate">
+                                                            ({pharmacy.totalReviews ?? 0} reviews)
+                                                        </span>
                                                     </div>
                                                 </div>
 
-                                                {/* Storefront Operational Badges (Desktop/Tablet inline) */}
-                                                <div className="hidden sm:flex flex-wrap items-center gap-1.5 mt-3">
-                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-lg">
-                                                        <Clock size={11} />
-                                                        {pharmacy.openStatus || (pharmacy.is24x7 ? "Open 24/7" : "Open Now")}
-                                                    </span>
+                                                {/* Bottom Compact Action Row */}
+                                                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            router.push(
+                                                                `/pharmacy/allpharmacies/pharmacydetail/${pharmacy._id}`
+                                                            );
+                                                        }}
+                                                        className="flex-1 bg-[#3d3f96] group-hover:bg-red-500 text-white py-1.5 px-2.5 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                                    >
+                                                        <span>Visit</span>
+                                                        <ArrowUpRight size={11} />
+                                                    </button>
 
-                                                    {pharmacy.isHomeDeliveryAvailable && (
-                                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-50 text-[#3d3f96] border border-indigo-100 px-2.5 py-1 rounded-lg">
-                                                            <Truck size={11} />
-                                                            Home Delivery
-                                                        </span>
+                                                    {mapsUrl && (
+                                                        <a
+                                                            href={mapsUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            title="Get Directions"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="w-7 h-7 rounded-lg border border-slate-200 hover:border-[#3d3f96] text-slate-600 hover:text-[#3d3f96] flex items-center justify-center shrink-0 transition-colors"
+                                                        >
+                                                            <ExternalLink size={11} />
+                                                        </a>
                                                     )}
-
-                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
-                                                        <ShieldCheck size={11} className="text-emerald-600" />
-                                                        Licensed Store
-                                                    </span>
                                                 </div>
                                             </div>
-                                        </div>
-
-                                        {/* Mobile Operational Badges Row */}
-                                        <div className="flex sm:hidden flex-wrap items-center gap-1.5">
-                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded-lg">
-                                                <Clock size={10} />
-                                                {pharmacy.openStatus || (pharmacy.is24x7 ? "Open 24/7" : "Open Now")}
-                                            </span>
-                                            {pharmacy.isHomeDeliveryAvailable && (
-                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-50 text-[#3d3f96] px-2 py-1 rounded-lg">
-                                                    <Truck size={10} />
-                                                    Home Delivery
-                                                </span>
-                                            )}
-                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-1 rounded-lg">
-                                                <ShieldCheck size={10} className="text-emerald-600" />
-                                                Licensed
-                                            </span>
-                                        </div>
-
-                                        {/* Action Bar */}
-                                        <div className="pt-3 border-t border-slate-100 flex items-center gap-2.5">
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    router.push(
-                                                        `/pharmacy/allpharmacies/pharmacydetail/${pharmacy._id}`
-                                                    );
-                                                }}
-                                                className="flex-1 min-h-[40px] bg-[#3d3f96] hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shadow-[#3d3f96]/15 transition-all cursor-pointer active:scale-95"
-                                            >
-                                                <Store size={14} />
-                                                <span>Visit Pharmacy Store</span>
-                                                <ArrowUpRight size={14} />
-                                            </button>
-
-                                            {mapsUrl && (
-                                                <a
-                                                    href={mapsUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    onClick={(e) => e.stopPropagation()}
-                                                    className="min-h-[40px] px-3.5 sm:px-4 py-2.5 rounded-xl border border-slate-200 hover:border-[#3d3f96]/40 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all shrink-0"
-                                                >
-                                                    <ExternalLink size={13} className="text-[#3d3f96]" />
-                                                    <span className="hidden xs:inline">Directions</span>
-                                                </a>
-                                            )}
-                                        </div>
-                                    </article>
+                                        </article>
+                                    </div>
                                 );
                             })}
                         </div>
-
-                        {/* --- VIEW ALL PHARMACIES CTA --- */}
-                        <div className="mt-8 sm:mt-10 text-center">
-                            <Link href="/pharmacy/allpharmacies">
-                                <button
-                                    type="button"
-                                    className="inline-flex items-center justify-center gap-2.5 bg-white hover:bg-[#3d3f96] text-[#3d3f96] hover:text-white border border-indigo-200 hover:border-[#3d3f96] px-6 sm:px-8 py-3.5 rounded-2xl font-extrabold text-xs sm:text-sm shadow-sm transition-all cursor-pointer active:scale-95"
-                                >
-                                    <Store size={16} />
-                                    <span>
-                                        Explore All {totalCount > 4 ? `${totalCount}+ ` : ""}Partner Pharmacies
-                                    </span>
-                                    <ArrowRight size={16} />
-                                </button>
-                            </Link>
-                        </div>
-                    </>
+                    </div>
                 )}
             </div>
         </section>
     );
 }
 
-export default NearbyPharmacies;
+export default NearbyPharmacies;a
