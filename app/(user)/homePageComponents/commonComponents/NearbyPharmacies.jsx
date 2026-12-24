@@ -420,4 +420,4 @@ function NearbyPharmacies({ speedSeconds = 34 }) {
     );
 }
 
-export default NearbyPharmacies;a
+export default NearbyPharmacies;
