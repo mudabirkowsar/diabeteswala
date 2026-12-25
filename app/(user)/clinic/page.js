@@ -14,15 +14,15 @@ function page() {
   return (
     <>
       <Hero />
-      {/* <HowBookingWorks /> */}
+      <HowBookingWorks />
       <ClinicShowcase />
       {/* <SponsoredClinicSpotlight/> */}
-      {/* <DiabetesRiskWidget /> */}
+      <DiabetesRiskWidget />
+      <HowItWorks />
       <ClinicAdBanner />
       {/* <NetworkCareExplorer /> */}
-      <HowItWorks />
       {/* <OpdVsEmergencyTriage /> */}
-      {/* <TrustStatsAndCallback /> */}
+      <TrustStatsAndCallback />
     </>
   )
 }

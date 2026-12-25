@@ -10,6 +10,8 @@ import BOGOoffers from './components/BOGOoffers'
 import AddBanners from './components/AddBanners'
 import DiabeticFoodBanner from './components/DiabeticFoodBanner'
 import PharmaBrandPartners from './components/PharmaBrandPartners'
+import DiabetesPharmacyStrip from './components/DiabetesPharmacyStrip'
+import SpecialCarePlansStrip from '../homePageComponents/commonComponents/SpecialCarePlansStrip'
 
 function page() {
   return (
@@ -21,7 +23,9 @@ function page() {
       <LatestAddedMedicines />
       <PharmaBrandPartners />
       <BOGOoffers />
+      <DiabetesPharmacyStrip />
       <SkinCare />
+      <SpecialCarePlansStrip />
       <HighestDiscountMedicines />
       <CGMDevices />
       <NearbyPharmacies />
