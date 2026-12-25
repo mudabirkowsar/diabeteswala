@@ -54,7 +54,7 @@ export default function AmbulanceButton() {
                         </span>
                     </div>
                     <span className="text-sm font-black tracking-wide text-white drop-shadow-sm uppercase whitespace-nowrap">
-                        Book Ambulance
+                        Diabetes on Wheels
                     </span>
                 </div>
 
