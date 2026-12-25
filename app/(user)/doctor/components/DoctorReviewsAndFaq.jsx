@@ -225,8 +225,8 @@ function DoctorReviewsAndFaq() {
                                     type="button"
                                     onClick={() => setSelectedMode(mode)}
                                     className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${isActive
-                                            ? "bg-[#3d3f96] text-white shadow-sm"
-                                            : "bg-white border border-slate-200 text-slate-600 hover:border-[#3d3f96] hover:text-[#3d3f96]"
+                                        ? "bg-[#3d3f96] text-white shadow-sm"
+                                        : "bg-white border border-slate-200 text-slate-600 hover:border-[#3d3f96] hover:text-[#3d3f96]"
                                         }`}
                                 >
                                     {mode === "All" ? "All Consultations" : mode}
@@ -334,8 +334,8 @@ function DoctorReviewsAndFaq() {
                                 <div
                                     key={faq.id}
                                     className={`bg-white rounded-2xl border transition-colors duration-200 overflow-hidden ${isOpen
-                                            ? "border-[#3d3f96]/40 shadow-md shadow-indigo-950/5"
-                                            : "border-slate-200/80 shadow-sm hover:border-slate-300"
+                                        ? "border-[#3d3f96]/40 shadow-md shadow-indigo-950/5"
+                                        : "border-slate-200/80 shadow-sm hover:border-slate-300"
                                         }`}
                                 >
                                     <button
