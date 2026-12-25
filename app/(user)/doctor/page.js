@@ -12,6 +12,7 @@ import DoctorReviewsAndFaq from './components/DoctorReviewsAndFaq'
 import DiabetesCareBanners from './components/DiabetesCareBanners'
 import SpecialCarePlansStrip from '../homePageComponents/commonComponents/SpecialCarePlansStrip'
 import DiabetesOnWheelsStrip from '../homePageComponents/commonComponents/DiabetesOnWheelsStrip'
+import DiabeticHealthQuiz from './components/DiabeticHealthQuiz'
 
 function page() {
     return (
@@ -24,6 +25,7 @@ function page() {
             <DoctorCarePlanBanner />
             {/* <EndocrineInsights /> */}
             <ConsultationModes />
+            <DiabeticHealthQuiz/> 
             <DiabetesOnWheelsStrip />
             {/* <DoctorPromoBanner /> */}
             {/* <TrustFeatures /> */}
