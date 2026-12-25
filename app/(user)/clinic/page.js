@@ -9,6 +9,7 @@ import OpdVsEmergencyTriage from './components/OpdVsEmergencyTriage'
 import NetworkCareExplorer from './components/NetworkCareExplorer'
 import HowBookingWorks from './components/HowBookingWorks'
 import SponsoredClinicSpotlight from './components/SponsoredClinicSpotlight'
+import DiabetesOnWheelsStrip from '../homePageComponents/commonComponents/DiabetesOnWheelsStrip'
 
 function page() {
   return (
@@ -19,6 +20,7 @@ function page() {
       {/* <SponsoredClinicSpotlight/> */}
       <DiabetesRiskWidget />
       <HowItWorks />
+      <DiabetesOnWheelsStrip />
       <ClinicAdBanner />
       {/* <NetworkCareExplorer /> */}
       {/* <OpdVsEmergencyTriage /> */}
