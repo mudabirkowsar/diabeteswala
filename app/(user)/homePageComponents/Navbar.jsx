@@ -126,6 +126,7 @@ const Navbar = () => {
     { name: 'Pharmacy', href: '/pharmacy' },
     { name: 'Doctor', href: '/doctor' },
     { name: 'Food & Nutrition', href: '/food' },
+    { name: 'Diabetes Coach', href: '/coach' },
     { name: 'Shop', href: '/shop', isShop: true },
     { name: 'Care Program', href: '/care-program' },
     { name: 'Science', href: '/science' },

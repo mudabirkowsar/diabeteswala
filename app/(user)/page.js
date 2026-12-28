@@ -17,6 +17,7 @@ import WayChooseDiabetesWala from './homePageComponents/WayChooseDiabetesWala'
 import AmbulancesList from './homePageComponents/commonComponents/AmbulancesList'
 import NearbyLabs from './homePageComponents/commonComponents/NearbyLabs'
 import AbulancePromoBanner from './homePageComponents/AmbulancePromoBanner'
+import DiabetesOnWheelsStrip from './homePageComponents/commonComponents/DiabetesOnWheelsStrip'
 
 function page() {
   return (
@@ -29,7 +30,8 @@ function page() {
       {/* <DoctorPromotion /> */}
       <PromoteCGM />
       <AmbulancesList />
-      <AbulancePromoBanner />
+      {/* <AbulancePromoBanner /> */}
+      <DiabetesOnWheelsStrip />
       <LabTestShowcase />
       {/* <ServiceShortcuts /> */}
       <WayChooseDiabetesWala />
