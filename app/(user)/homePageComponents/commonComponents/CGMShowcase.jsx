@@ -95,7 +95,7 @@ const CGMShowcase = () => {
     return (
         <section
             id="cgm-devices"
-            className="relative isolate py-12 sm:py-16 lg:py-20 overflow-hidden antialiased bg-gradient-to-b from-[#F3F7FD] via-slate-50/50 to-white"
+            className="relative isolate py-12 sm:py-16 lg:py-20 overflow-hidden antialiased bg-gradient-to-b from-slate-50/70 via-white to-slate-50/40 "
         >
             {/* Background Decorative Accents */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-b from-indigo-100/45 via-blue-50/20 to-transparent blur-3xl pointer-events-none z-0" />
@@ -132,8 +132,8 @@ const CGMShowcase = () => {
                                     type="button"
                                     onClick={() => setActiveCategoryId(cat._id)}
                                     className={`relative px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0 ${isActive
-                                            ? 'text-white'
-                                            : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80 hover:text-slate-900 shadow-sm'
+                                        ? 'text-white'
+                                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80 hover:text-slate-900 shadow-sm'
                                         }`}
                                 >
                                     {isActive && (
