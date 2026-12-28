@@ -474,11 +474,10 @@ function Hero({ onExploreClick }) {
                           key={opt.id}
                           type="button"
                           onClick={() => setSelectedInterest(opt.id)}
-                          className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition-all cursor-pointer ${
-                            active
+                          className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition-all cursor-pointer ${active
                               ? "border-[#3d3f96] bg-indigo-50/70 text-[#3d3f96]"
                               : "border-slate-200 text-slate-700 hover:border-slate-300"
-                          }`}
+                            }`}
                         >
                           <span>{opt.label}</span>
                           {active && <CheckCircle2 size={14} />}
