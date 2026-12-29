@@ -398,7 +398,7 @@ function HbA1cCalculator() {
               </div>
 
               <Link
-                href="/clinic/allclinics?facility=lab"
+                href="/labs/alltests"
                 className="w-full py-2.5 px-4 rounded-xl text-[11px] font-bold text-slate-600 hover:text-[#3d3f96] inline-flex items-center justify-center gap-1.5 transition-colors"
               >
                 <FlaskConical size={13} />
