@@ -154,8 +154,9 @@ const Navbar = () => {
     { name: 'Food', href: '/food', icon: <Utensils size={19} /> },
   ];
 
-  const primaryLinks = allNavLinks.slice(0, 6);
-  const secondaryLinks = allNavLinks.slice(6);
+  // Diabetes Coach moved outside into primaryLinks for desktop
+  const primaryLinks = allNavLinks.slice(0, 7);
+  const secondaryLinks = allNavLinks.slice(7);
 
   const accountLinks = [
     { name: 'My Profile', icon: <UserCircle size={20} />, href: '/otherscreens/profile' },
@@ -177,7 +178,7 @@ const Navbar = () => {
           1. MAIN TOP NAVBAR
       ======================================================== */}
       <nav className="w-full sticky top-0 z-50 transition-all duration-300 antialiased bg-[#EBF2FC] border-b border-[#D4E4FA] py-2.5 sm:py-4 shadow-sm">
-        <div className="max-w-[1536px] mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-[1536px] mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
 
           {/* --- Logo --- */}
           <div className="flex-shrink-0 transition-transform duration-200 active:scale-95">
@@ -194,21 +195,21 @@ const Navbar = () => {
           </div>
 
           {/* --- Desktop Nav Links --- */}
-          <div className="hidden lg:flex items-center space-x-1">
+          <div className="hidden lg:flex items-center space-x-0.5 xl:space-x-1">
             {primaryLinks.map((link) => (
               <Link
                 key={link.name}
                 href={link.href}
-                className={`text-[13px] font-bold px-3 py-2 rounded-lg transition-all duration-200 relative whitespace-nowrap ${link.active ? 'text-red-600 bg-red-50/60' : 'text-gray-600 hover:text-[#3d3f96] hover:bg-white/60'
+                className={`text-[12px] xl:text-[13px] font-bold px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 relative whitespace-nowrap ${link.active ? 'text-red-600 bg-red-50/60' : 'text-gray-600 hover:text-[#3d3f96] hover:bg-white/60'
                   }`}
               >
                 {link.name}
-                {link.active && <span className="absolute bottom-1 left-3 right-3 h-[2px] bg-red-500 rounded-full"></span>}
+                {link.active && <span className="absolute bottom-1 left-2 xl:left-3 right-2 xl:right-3 h-[2px] bg-red-500 rounded-full"></span>}
               </Link>
             ))}
 
             <div className="relative group">
-              <button className="text-[13px] font-bold px-3 py-2 rounded-lg text-gray-600 hover:text-[#3d3f96] hover:bg-white/60 flex items-center gap-1.5 transition-all">
+              <button className="text-[12px] xl:text-[13px] font-bold px-2 xl:px-3 py-2 rounded-lg text-gray-600 hover:text-[#3d3f96] hover:bg-white/60 flex items-center gap-1 transition-all whitespace-nowrap">
                 <span>More</span>
                 <ChevronDown size={14} className="group-hover:rotate-180 transition-transform duration-300" />
               </button>
@@ -244,44 +245,40 @@ const Navbar = () => {
             </div>
           </div>
 
-          {/* --- Desktop Location Selector --- */}
-          <div className="hidden md:flex flex-1 max-w-[240px] lg:max-w-[260px] items-center">
+          {/* --- Desktop Location Selector (Compact & Sleek) --- */}
+          <div className="hidden md:flex items-center shrink-0">
             <button
               onClick={() => setIsLocationModalOpen(true)}
-              className="relative w-full flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-1.5 bg-white/60 backdrop-blur-md border border-slate-200 hover:border-[#3d3f96] hover:bg-white rounded-2xl transition-all duration-300 shadow-sm group overflow-hidden"
+              className="relative flex items-center gap-2 px-2.5 py-1.5 bg-white/80 backdrop-blur-md border border-slate-200/90 hover:border-[#3d3f96]/50 hover:bg-white rounded-xl transition-all duration-300 shadow-sm hover:shadow-md group overflow-hidden max-w-[170px] xl:max-w-[195px] cursor-pointer active:scale-95"
             >
               <div className="absolute inset-0 bg-gradient-to-r from-[#3d3f96]/0 via-[#3d3f96]/5 to-[#3d3f96]/0 opacity-0 group-hover:opacity-100 -translate-x-full group-hover:translate-x-full transition-all duration-1000" />
 
-              <div className="shrink-0 bg-[#3d3f96]/10 p-1.5 sm:p-2 rounded-xl group-hover:bg-[#3d3f96] group-hover:text-white transition-all duration-300">
+              <div className="shrink-0 bg-[#3d3f96]/10 text-[#3d3f96] p-1.5 rounded-lg group-hover:bg-[#3d3f96] group-hover:text-white transition-all duration-300">
                 {isDetecting ? (
-                  <Loader2 size={15} className="animate-spin" />
+                  <Loader2 size={13} className="animate-spin" />
                 ) : (
-                  <MapPin size={15} />
+                  <MapPin size={13} />
                 )}
               </div>
 
-              <div className="flex flex-col items-start overflow-hidden text-left">
-                <span className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-[0.15em] leading-none mb-1">
+              <div className="flex flex-col items-start min-w-0 text-left">
+                <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-0.5">
                   Deliver to
                 </span>
-                <div className="flex items-center gap-1 w-full">
-                  <span className="text-[11px] sm:text-xs font-black text-slate-700 truncate group-hover:text-[#3d3f96] transition-colors">
-                    {userLocationName}
-                  </span>
-                </div>
+                <span className="text-[11px] font-black text-slate-800 truncate max-w-[85px] xl:max-w-[110px] group-hover:text-[#3d3f96] transition-colors leading-tight">
+                  {userLocationName}
+                </span>
               </div>
 
-              <div className="ml-auto pl-1 sm:pl-2 border-l border-slate-100 group-hover:border-[#3d3f96]/20 transition-colors">
-                <ChevronDown
-                  size={13}
-                  className="text-slate-400 group-hover:text-[#3d3f96] transition-transform duration-300 group-hover:translate-y-0.5"
-                />
-              </div>
+              <ChevronDown
+                size={12}
+                className="text-slate-400 group-hover:text-[#3d3f96] shrink-0 transition-transform duration-300 group-hover:translate-y-0.5 ml-0.5"
+              />
             </button>
           </div>
 
           {/* --- Auth Hub & Profile Indicator --- */}
-          <div className="flex items-center gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {!isLoggedIn ? (
               <Link
                 href="/authFiles/login"
