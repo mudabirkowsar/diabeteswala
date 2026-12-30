@@ -1,12 +1,12 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   UploadCloud,
   Truck,
   ShieldCheck,
-  ArrowRight,
   Pill,
   Activity,
   Stethoscope,
@@ -16,13 +16,32 @@ import {
   Building2,
   PhoneCall,
   Star,
-  CheckCircle2
+  CheckCircle2,
+  X
 } from 'lucide-react';
 import Link from 'next/link';
 
+const TYPING_PHRASES = [
+  "Medicines, Insulin or Metformin...",
+  "CGM Sensors & Glucometers...",
+  "HbA1c & Blood Diagnostics...",
+  "Diabetologists & Endocrinologists...",
+  "Certified OPD & IPD Clinics...",
+  "Low-GI Diabetic Food & Tiffins..."
+];
+
 const Hero = () => {
+  const router = useRouter();
+  const inputRef = useRef(null);
+
   const [currentBg, setCurrentBg] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isInputFocused, setIsInputFocused] = useState(false);
+
+  // Typewriter states
+  const [phraseIndex, setPhraseIndex] = useState(0);
+  const [charIndex, setCharIndex] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const bgImages = [
     "https://www.shutterstock.com/image-photo/diabetes-concept-blood-sugar-meter-260nw-2464647841.jpg",
@@ -64,7 +83,46 @@ const Hero = () => {
       setCurrentBg((prev) => (prev + 1) % bgImages.length);
     }, 4000);
     return () => clearInterval(timer);
-  }, []);
+  }, [bgImages.length]);
+
+  // Smooth typewriter effect (pauses when typing or focused)
+  useEffect(() => {
+    if (searchQuery.trim().length > 0 || isInputFocused) return;
+
+    const currentPhrase = TYPING_PHRASES[phraseIndex];
+    let timeout;
+
+    if (!isDeleting && charIndex < currentPhrase.length) {
+      timeout = setTimeout(() => {
+        setCharIndex((prev) => prev + 1);
+      }, 55);
+    } else if (!isDeleting && charIndex === currentPhrase.length) {
+      timeout = setTimeout(() => {
+        setIsDeleting(true);
+      }, 1500);
+    } else if (isDeleting && charIndex > 0) {
+      timeout = setTimeout(() => {
+        setCharIndex((prev) => prev - 1);
+      }, 28);
+    } else if (isDeleting && charIndex === 0) {
+      setIsDeleting(false);
+      setPhraseIndex((prev) => (prev + 1) % TYPING_PHRASES.length);
+    }
+
+    return () => clearTimeout(timeout);
+  }, [charIndex, isDeleting, phraseIndex, searchQuery, isInputFocused]);
+
+  const typedPlaceholder = TYPING_PHRASES[phraseIndex].slice(0, charIndex);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (trimmed) {
+      router.push(`/pharmacy/allproductsandmedicines?search=${encodeURIComponent(trimmed)}`);
+    } else {
+      router.push('/pharmacy/allproductsandmedicines');
+    }
+  };
 
   const categories = [
     { name: "Medicines", href: "/pharmacy", icon: <Pill size={18} />, color: "text-blue-600", bg: "bg-blue-50" },
@@ -84,6 +142,7 @@ const Hero = () => {
           <motion.img
             key={currentBg}
             src={bgImages[currentBg]}
+            alt={contentData[currentBg].badge}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -96,7 +155,7 @@ const Hero = () => {
         <div className="absolute inset-0 bg-white/90 lg:hidden block" />
       </div>
 
-      <div className="max-w-[1440px] mx-auto px-6 lg:px-12 w-full z-10 relative py-10 lg:py-20">
+      <div className="max-w-[1440px] mx-auto px-6 lg:px-12 w-full z-10 relative py-0 lg:py-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
 
           {/* --- 2. LEFT CONTENT: DYNAMIC & PROFESSIONAL --- */}
@@ -136,7 +195,7 @@ const Hero = () => {
               </motion.div>
             </AnimatePresence>
 
-            {/* --- SEARCH & EMERGENCY ACTION --- */}
+            {/* --- TYPEWRITER SEARCH & EMERGENCY ACTION --- */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -144,23 +203,64 @@ const Hero = () => {
               className="space-y-6"
             >
               <div className="flex flex-col md:flex-row gap-4 max-w-3xl">
-                <div className="relative flex-1 group">
-                  <div className="relative flex items-center bg-white border border-slate-200 group-focus-within:border-[#3d3f96] group-focus-within:ring-4 group-focus-within:ring-[#3d3f96]/5 rounded-2xl p-1.5 shadow-sm transition-all">
-                    <div className="pl-4 pr-2 text-slate-400">
+                <form onSubmit={handleSearchSubmit} className="relative flex-1 group">
+                  <div
+                    onClick={() => inputRef.current?.focus()}
+                    className="relative flex items-center bg-white border border-slate-200 group-focus-within:border-[#3d3f96] group-focus-within:ring-4 group-focus-within:ring-[#3d3f96]/5 rounded-2xl p-1.5 shadow-sm transition-all cursor-text"
+                  >
+                    <div className="pl-4 pr-2 text-[#3d3f96] shrink-0">
                       <Search size={20} />
                     </div>
-                    <input
-                      type="text"
-                      placeholder="Search Medicines, CGMs, Labs..."
-                      className="w-full bg-transparent outline-none text-slate-800 font-semibold text-sm py-3"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                    <button className="bg-[#3d3f96] hover:bg-[#2d2f75] text-white px-8 py-3 rounded-xl font-bold text-xs transition-all hidden sm:block">
+
+                    <div className="relative flex-1 min-w-0">
+                      {/* Animated Typewriter Overlay */}
+                      {!searchQuery && !isInputFocused && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 flex items-center text-slate-400 font-medium text-sm truncate pr-4"
+                        >
+                          <span className="truncate">
+                            Search &ldquo;{typedPlaceholder}&rdquo;
+                          </span>
+                          <span className="inline-block w-[2px] h-4 bg-[#3d3f96]/80 ml-0.5 animate-pulse shrink-0" />
+                        </div>
+                      )}
+
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        placeholder={isInputFocused ? "Search Medicines, CGMs, Labs..." : ""}
+                        className="w-full bg-transparent outline-none text-slate-800 font-semibold text-sm py-3 pr-8"
+                        value={searchQuery}
+                        onFocus={() => setIsInputFocused(true)}
+                        onBlur={() => setIsInputFocused(false)}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                      />
+
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          aria-label="Clear search"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSearchQuery("");
+                            inputRef.current?.focus();
+                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-red-500 rounded-full cursor-pointer"
+                        >
+                          <X size={15} />
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="bg-[#3d3f96] hover:bg-[#2d2f75] text-white px-5 sm:px-8 py-3 rounded-xl font-bold text-xs transition-all cursor-pointer shrink-0 active:scale-95"
+                    >
                       SEARCH
                     </button>
                   </div>
-                </div>
+                </form>
 
                 <Link href='/ambulance' className="bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-3 shadow-lg shadow-red-100 transition-all active:scale-95 shrink-0">
                   <Ambulance size={20} />
