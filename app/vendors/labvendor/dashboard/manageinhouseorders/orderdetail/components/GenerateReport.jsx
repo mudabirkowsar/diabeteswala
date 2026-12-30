@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -25,30 +26,42 @@ import { toast } from 'react-hot-toast';
 import LabVendorAPI from '../../../../../../services/LabVendorAPI';
 
 // ==============================================================
-// DIABETESWALA CLINICAL REPORT THEME (Project Indigo #3d3f96)
+// DIABETESWALA BRANDING & THEME PALETTE (Project Indigo #3d3f96)
 // ==============================================================
+const BRAND = {
+    name: 'Diabeteswala',
+    tagline: 'DIABETES & PREVENTIVE CARE DIAGNOSTICS',
+    website: 'diabeteswala.vercel.app',
+    websiteUrl: 'https://diabeteswala.vercel.app',
+    logoPath: '/logo/diabeteslogo.png',
+    supportEmail: 'care@diabeteswala.com'
+};
+
 const THEME = {
     primary: '#3d3f96',
-    primaryDark: '#2a2c6e',
+    primaryDark: '#292b6d',
+    primaryMid: '#5b5fc7',
     primaryLight: '#eef2ff',
     primaryTint: '#f5f7ff',
     primaryBorder: '#c7d2fe',
-    dark: '#0f172a',
+    dark: '#1e293b',
+    black: '#0f172a',
     text: '#334155',
     muted: '#64748b',
     border: '#cbd5e1',
     lightBorder: '#e2e8f0',
     surface: '#f8fafc',
-    normalGreen: '#059669',
+    noteBg: '#fefce8',
+    noteBorder: '#fde68a',
+    normalGreen: '#16a34a',
     normalBg: '#ecfdf5',
-    normalBorder: '#a7f3d0',
     alertRed: '#EB333C',
     alertBg: '#fee2e2',
     alertText: '#b91c1c'
 };
 
 // ==============================================================
-// CANVAS PRIMITIVES & ASSET HELPERS
+// ASSET & IMAGE LOADERS
 // ==============================================================
 
 const resolveAssetUrl = (path) => {
@@ -62,13 +75,32 @@ const resolveAssetUrl = (path) => {
     return cleanBase ? `${cleanBase}/${cleanPath}` : `/${cleanPath}`;
 };
 
+// Load local Next.js /public/* assets directly from frontend origin
+const tryLoadLocalPublicImage = (publicPath) =>
+    new Promise((resolve) => {
+        if (typeof window === 'undefined' || !publicPath) return resolve(null);
+        const clean = publicPath.startsWith('/') ? publicPath : `/${publicPath}`;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        const timer = setTimeout(() => resolve(null), 3500);
+        img.onload = () => {
+            clearTimeout(timer);
+            resolve(img);
+        };
+        img.onerror = () => {
+            clearTimeout(timer);
+            resolve(null);
+        };
+        img.src = `${window.location.origin}${clean}`;
+    });
+
 const tryLoadImage = (src) =>
     new Promise((resolve) => {
         const resolved = resolveAssetUrl(src);
         if (!resolved) return resolve(null);
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        const timer = setTimeout(() => resolve(null), 4000);
+        const timer = setTimeout(() => resolve(null), 3500);
         img.onload = () => {
             clearTimeout(timer);
             resolve(img);
@@ -79,6 +111,10 @@ const tryLoadImage = (src) =>
         };
         img.src = resolved;
     });
+
+// ==============================================================
+// CANVAS PRIMITIVES & MEDICAL GRAPHICS
+// ==============================================================
 
 const drawRoundedRectPath = (ctx, x, y, w, h, r = 12) => {
     const radius = Math.min(r, w / 2, h / 2);
@@ -124,7 +160,7 @@ const wrapCanvasText = (ctx, text, maxWidth) => {
 const drawBarcodeOnCanvas = (ctx, text, x, y, width, height) => {
     const seed = String(text || 'DI-ORD');
     let cursor = x;
-    ctx.fillStyle = THEME.dark;
+    ctx.fillStyle = THEME.black;
     const step = Math.max(1.4, width / (seed.length * 10));
     for (let i = 0; i < seed.length; i++) {
         const code = seed.charCodeAt(i);
@@ -138,7 +174,7 @@ const drawBarcodeOnCanvas = (ctx, text, x, y, width, height) => {
     }
 };
 
-const drawQrPatternOnCanvas = (ctx, seedText, x, y, size) => {
+const drawQrFallbackOnCanvas = (ctx, seedText, x, y, size) => {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, size, size);
     const grid = 21;
@@ -148,12 +184,11 @@ const drawQrPatternOnCanvas = (ctx, seedText, x, y, size) => {
     const isFinder = (r, c) =>
         (r < 7 && c < 7) || (r < 7 && c >= grid - 7) || (r >= grid - 7 && c < 7);
 
-    ctx.fillStyle = THEME.dark;
+    ctx.fillStyle = THEME.black;
     for (let r = 0; r < grid; r++) {
         for (let c = 0; c < grid; c++) {
             if (isFinder(r, c)) continue;
-            const hash =
-                (str.charCodeAt((r * 7 + c * 3) % str.length) + r * 13 + c * 17) % 5;
+            const hash = (str.charCodeAt((r * 7 + c * 3) % str.length) + r * 13 + c * 17) % 5;
             if (hash < 2) {
                 ctx.fillRect(x + c * cell, y + r * cell, Math.ceil(cell), Math.ceil(cell));
             }
@@ -161,11 +196,11 @@ const drawQrPatternOnCanvas = (ctx, seedText, x, y, size) => {
     }
 
     const drawFinder = (fx, fy) => {
-        ctx.fillStyle = THEME.dark;
+        ctx.fillStyle = THEME.black;
         ctx.fillRect(fx, fy, 7 * cell, 7 * cell);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(fx + cell, fy + cell, 5 * cell, 5 * cell);
-        ctx.fillStyle = THEME.dark;
+        ctx.fillStyle = THEME.black;
         ctx.fillRect(fx + 2 * cell, fy + 2 * cell, 3 * cell, 3 * cell);
     };
     drawFinder(x, y);
@@ -173,63 +208,397 @@ const drawQrPatternOnCanvas = (ctx, seedText, x, y, size) => {
     drawFinder(x, y + (grid - 7) * cell);
 };
 
-const drawCheckBadge = (ctx, cx, cy, r, strokeColor, fillColor = null) => {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    if (fillColor) {
-        ctx.fillStyle = fillColor;
-        ctx.fill();
+// Draw real QR image if loaded, otherwise draw deterministic QR matrix
+const drawQrBlock = (ctx, qrImg, seedText, x, y, size) => {
+    if (qrImg) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, size, size);
+        ctx.drawImage(qrImg, x, y, size, size);
     } else {
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2;
+        drawQrFallbackOnCanvas(ctx, seedText, x, y, size);
+    }
+};
+
+// Subtle background contour waves (inspired by Tata 1mg Cover)
+const drawCoverContourWaves = (ctx) => {
+    ctx.save();
+    ctx.strokeStyle = '#e0e7ff';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 24; i++) {
+        ctx.beginPath();
+        const offset = i * 26;
+        ctx.moveTo(640 + offset * 0.45, 0);
+        ctx.bezierCurveTo(
+            520 + offset * 0.55,
+            460 + offset * 0.3,
+            820 + offset * 0.65,
+            1060 - offset * 0.25,
+            580 + offset * 0.5,
+            1754
+        );
         ctx.stroke();
     }
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.42, cy);
-    ctx.lineTo(cx - r * 0.1, cy + r * 0.35);
-    ctx.lineTo(cx + r * 0.45, cy - r * 0.32);
-    ctx.strokeStyle = fillColor ? '#ffffff' : strokeColor;
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
     ctx.restore();
 };
 
-const formatDateShort = (val) => {
+// Network / Constellation Human Body Silhouette (Healthians Page 2 center graphic in indigo)
+// Realistic front-view male figure (medical illustration style) for Page 2
+const drawHumanBodyEcosystem = (ctx, cx, topY, height) => {
+  const s = height / 1000;
+
+  // Right half of the body (x = distance from centre line), head to crotch.
+  // Each row is one bezier curve: [c1x, c1y, c2x, c2y, x, y]
+  const half = [
+    [26, 8, 43, 30, 43, 62], [43, 72, 42, 78, 41, 83],
+    [50, 78, 51, 100, 41, 112], [39, 116, 37, 115, 36, 116],
+    [33, 132, 27, 142, 24, 148], [24, 158, 25, 166, 27, 172],
+    [40, 188, 66, 192, 88, 201], [118, 208, 132, 232, 132, 262],
+    [134, 290, 140, 316, 141, 342], [142, 362, 143, 372, 145, 386],
+    [156, 420, 160, 452, 157, 492], [158, 504, 160, 510, 161, 518],
+    [170, 530, 178, 552, 180, 566], [184, 580, 176, 582, 171, 566],
+    [171, 580, 172, 598, 167, 606], [163, 610, 162, 600, 161, 592],
+    [161, 606, 157, 618, 152, 615], [149, 612, 150, 600, 150, 592],
+    [148, 606, 143, 612, 140, 607], [138, 600, 141, 586, 140, 578],
+    [134, 596, 128, 592, 130, 580], [130, 556, 132, 536, 136, 520],
+    [135, 512, 134, 508, 134, 500], [124, 462, 114, 430, 115, 392],
+    [110, 372, 106, 362, 104, 346], [99, 322, 92, 300, 86, 280],
+    [84, 320, 68, 360, 65, 410], [64, 438, 74, 462, 80, 490],
+    [90, 540, 84, 620, 66, 700], [62, 720, 60, 732, 62, 748],
+    [74, 790, 70, 830, 52, 890], [46, 912, 43, 926, 44, 942],
+    [50, 958, 68, 972, 66, 983], [62, 996, 34, 996, 20, 988],
+    [14, 980, 20, 962, 20, 944], [20, 900, 8, 850, 12, 800],
+    [14, 782, 18, 772, 18, 752], [18, 736, 15, 724, 14, 708],
+    [8, 640, 3, 570, 0, 522]
+  ];
+
+  const X = (x) => cx + x * s;
+  const Y = (y) => topY + y * s;
+
+  const traceBody = () => {
+    ctx.beginPath();
+    ctx.moveTo(X(0), Y(8));
+    half.forEach(([a, b, c, d, x, y]) =>
+      ctx.bezierCurveTo(X(a), Y(b), X(c), Y(d), X(x), Y(y))
+    );
+    // Mirror back up the left side
+    for (let i = half.length - 1; i >= 0; i--) {
+      const [a, b, c, d] = half[i];
+      const [px, py] = i > 0 ? half[i - 1].slice(4) : [0, 8];
+      ctx.bezierCurveTo(X(-c), Y(d), X(-a), Y(b), X(-px), Y(py));
+    }
+    ctx.closePath();
+  };
+
+  // Soft radial light or shadow, used to build muscle volume
+  const blob = (x, y, rx, ry, rgb, alpha, angle = 0) => {
+    ctx.save();
+    ctx.translate(X(x), Y(y));
+    ctx.rotate(angle);
+    ctx.scale(rx * s, ry * s);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  const pair = (x, y, rx, ry, rgb, alpha, angle = 0) => {
+    blob(x, y, rx, ry, rgb, alpha, angle);
+    blob(-x, y, rx, ry, rgb, alpha, -angle);
+  };
+  // Mirrored anatomical contour line
+  const line = (x1, y1, qx, qy, x2, y2, alpha = 0.28, width = 1.8) => {
+    ctx.strokeStyle = `rgba(41, 43, 109, ${alpha})`;
+    ctx.lineWidth = width * s;
+    [1, -1].forEach((m) => {
+      ctx.beginPath();
+      ctx.moveTo(X(m * x1), Y(y1));
+      ctx.quadraticCurveTo(X(m * qx), Y(qy), X(m * x2), Y(y2));
+      ctx.stroke();
+    });
+  };
+
+  ctx.save();
+  ctx.lineCap = 'round';
+
+  // Ground shadow and halo
+  blob(0, 992, 130, 14, '41, 43, 109', 0.28);
+  blob(0, 420, 215, 500, '129, 140, 248', 0.13);
+
+  // Base body with cylindrical side-to-side shading
+  const base = ctx.createLinearGradient(X(-180), 0, X(180), 0);
+  base.addColorStop(0, '#8489cc');
+  base.addColorStop(0.3, '#a9aee3');
+  base.addColorStop(0.47, '#d3d7f6');
+  base.addColorStop(0.7, '#a3a8df');
+  base.addColorStop(1, '#777cc0');
+  traceBody();
+  ctx.fillStyle = base;
+  ctx.fill();
+
+  ctx.save();
+  traceBody();
+  ctx.clip();
+
+  const L = '255, 255, 255';
+  const D = '41, 43, 109';
+
+  // Head and face
+  blob(-8, 48, 34, 44, L, 0.55);
+  blob(0, 140, 34, 24, D, 0.42);
+  pair(17, 72, 13, 8, D, 0.3);
+  pair(29, 100, 12, 24, D, 0.2);
+  blob(0, 86, 7, 18, L, 0.55);
+  blob(0, 120, 16, 8, L, 0.4);
+
+  // Neck, shoulders, chest
+  pair(20, 165, 8, 30, D, 0.25, -0.35);
+  pair(104, 234, 32, 40, L, 0.55, 0.3);
+  pair(45, 248, 45, 34, L, 0.55, -0.12);
+  pair(48, 288, 46, 13, D, 0.3);
+  blob(0, 255, 8, 55, D, 0.22);
+
+  // Abdomen and waist
+  [330, 366, 402].forEach((y) => pair(18, y, 18, 18, L, 0.42));
+  blob(0, 385, 5, 90, D, 0.25);
+  pair(52, 380, 17, 70, D, 0.22);
+  pair(46, 462, 14, 50, D, 0.2, 0.65);
+  blob(0, 522, 30, 45, D, 0.28);
+
+  // Arms and hands
+  pair(114, 318, 17, 52, L, 0.45, -0.18);
+  pair(139, 384, 20, 14, D, 0.22);
+  pair(137, 436, 17, 55, L, 0.45, -0.2);
+  pair(152, 552, 17, 28, L, 0.35, -0.3);
+  pair(94, 292, 10, 55, D, 0.3, -0.2);
+
+  // Legs and feet
+  pair(48, 610, 28, 108, L, 0.48, 0.1);
+  pair(12, 610, 12, 100, D, 0.25, 0.08);
+  pair(40, 735, 21, 24, L, 0.45);
+  pair(40, 765, 28, 12, D, 0.2);
+  pair(48, 822, 19, 66, L, 0.45, 0.14);
+  pair(26, 845, 8, 80, D, 0.2);
+  pair(33, 925, 9, 35, L, 0.4, 0.1);
+  pair(40, 975, 25, 13, L, 0.4);
+
+  ctx.restore();
+
+  // Hair
+  ctx.fillStyle = '#34367f';
+  ctx.beginPath();
+  ctx.moveTo(X(-42), Y(72));
+  ctx.bezierCurveTo(X(-52), Y(14), X(-22), Y(-4), X(4), Y(0));
+  ctx.bezierCurveTo(X(38), Y(2), X(52), Y(28), X(42), Y(72));
+  ctx.bezierCurveTo(X(38), Y(48), X(34), Y(38), X(24), Y(31));
+  ctx.bezierCurveTo(X(4), Y(40), X(-20), Y(38), X(-30), Y(33));
+  ctx.bezierCurveTo(X(-37), Y(44), X(-40), Y(56), X(-42), Y(72));
+  ctx.fill();
+  blob(-6, 14, 28, 10, L, 0.22, -0.1);
+
+  // Face: brows, eyes, nose, mouth, ears
+  line(7, 63, 17, 58, 29, 63, 0.75, 3.2);
+  line(10, 72, 17, 68, 25, 72, 0.7, 1.6);
+  ctx.fillStyle = '#292b6d';
+  [-17, 17].forEach((x) => {
+    ctx.beginPath();
+    ctx.arc(X(x), Y(72), 2.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  line(3, 70, 4, 82, 7, 91, 0.3, 1.4);
+  line(0, 96, 5, 96, 8, 92, 0.45, 1.6);
+  line(0, 108, 7, 105, 15, 108, 0.6, 2);
+  line(0, 115, 6, 116, 10, 112, 0.3, 1.6);
+  line(43, 86, 47, 94, 42, 106, 0.35, 1.4);
+
+  // Muscle definition
+  line(10, 152, 16, 182, 5, 204, 0.22);
+  line(7, 208, 45, 196, 96, 210);
+  line(5, 285, 52, 306, 86, 268, 0.34, 2);
+  line(84, 214, 88, 252, 106, 284);
+  line(2, 234, 1, 262, 2, 290);
+  line(0, 302, 0, 370, 0, 424, 0.22);
+  [326, 358, 392].forEach((y) => line(4, y, 18, y - 6, 34, y + 2, 0.2));
+  line(36, 310, 42, 380, 28, 464, 0.2);
+  line(68, 428, 44, 478, 10, 512, 0.24);
+  line(22, 724, 40, 708, 56, 726, 0.22);
+  line(24, 752, 40, 766, 56, 750, 0.22);
+  line(70, 540, 58, 640, 34, 708, 0.14);
+  line(146, 594, 147, 582, 148, 572, 0.3, 1.2);
+  line(157, 590, 157, 578, 156, 568, 0.3, 1.2);
+  ctx.fillStyle = 'rgba(41, 43, 109, 0.45)';
+  [[0, 432, 3.2], [-48, 270, 3], [48, 270, 3]].forEach(([x, y, r]) => {
+    ctx.beginPath();
+    ctx.arc(X(x), Y(y), r * s, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Crisp outline
+  traceBody();
+  ctx.strokeStyle = 'rgba(61, 63, 150, 0.7)';
+  ctx.lineWidth = 1.6 * s;
+  ctx.stroke();
+
+  // Fitted shorts for a clean clinical look
+  ctx.save();
+  traceBody();
+  ctx.clip();
+  const cloth = ctx.createLinearGradient(X(-90), 0, X(90), 0);
+  cloth.addColorStop(0, '#292b6d');
+  cloth.addColorStop(0.45, '#5b5fc7');
+  cloth.addColorStop(1, '#292b6d');
+  ctx.fillStyle = cloth;
+  ctx.beginPath();
+  // Stays inside the waist so the hands and arms are not painted over
+  ctx.moveTo(X(-100), Y(462));
+  ctx.quadraticCurveTo(X(0), Y(480), X(100), Y(462));
+  ctx.lineTo(X(100), Y(604));
+  ctx.quadraticCurveTo(X(46), Y(622), X(8), Y(606));
+  ctx.lineTo(X(0), Y(566));
+  ctx.lineTo(X(-8), Y(606));
+  ctx.quadraticCurveTo(X(-46), Y(622), X(-100), Y(604));
+  ctx.closePath();
+  ctx.fill();
+  line(2, 486, 40, 484, 90, 470, 0.6, 2);
+  ctx.restore();
+
+  ctx.restore();
+};
+
+// Vital Parameter Icon Badge for Page 2
+const drawVitalIconBadge = (ctx, cx, cy, r, iconIdx) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.primaryLight;
+    ctx.fill();
+    ctx.strokeStyle = THEME.primaryBorder;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = THEME.primary;
+    ctx.fillStyle = THEME.primary;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const type = iconIdx % 6;
+    if (type === 0) {
+        // Blood droplet
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r * 0.45);
+        ctx.quadraticCurveTo(cx + r * 0.42, cy + r * 0.1, cx, cy + r * 0.45);
+        ctx.quadraticCurveTo(cx - r * 0.42, cy + r * 0.1, cx, cy - r * 0.45);
+        ctx.stroke();
+    } else if (type === 1) {
+        // Test tube
+        ctx.strokeRect(cx - 6, cy - 14, 12, 26);
+        ctx.beginPath();
+        ctx.moveTo(cx - 9, cy - 14);
+        ctx.lineTo(cx + 9, cy - 14);
+        ctx.stroke();
+    } else if (type === 2) {
+        // Pulse / Heartbeat
+        ctx.beginPath();
+        ctx.moveTo(cx - 16, cy);
+        ctx.lineTo(cx - 7, cy);
+        ctx.lineTo(cx - 2, cy - 10);
+        ctx.lineTo(cx + 3, cy + 11);
+        ctx.lineTo(cx + 8, cy - 4);
+        ctx.lineTo(cx + 16, cy);
+        ctx.stroke();
+    } else if (type === 3) {
+        // Microscope / Cell circle
+        ctx.beginPath();
+        ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (type === 4) {
+        // Sun / Vitamin / Shield
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let a = 0; a < 8; a++) {
+            const ang = (a * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * 12, cy + Math.sin(ang) * 12);
+            ctx.lineTo(cx + Math.cos(ang) * 16, cy + Math.sin(ang) * 16);
+            ctx.stroke();
+        }
+    } else {
+        // Lab Flask
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, cy - 13);
+        ctx.lineTo(cx + 5, cy - 13);
+        ctx.lineTo(cx + 13, cy + 12);
+        ctx.lineTo(cx - 13, cy + 12);
+        ctx.closePath();
+        ctx.stroke();
+    }
+    ctx.restore();
+};
+
+const drawLogoTile = (ctx, logoImg, x, y, w, h) => {
+    if (logoImg) {
+        // Maintain aspect ratio nicely inside (x, y, w, h)
+        const ratio = Math.min(w / logoImg.width, h / logoImg.height);
+        const dw = logoImg.width * ratio;
+        const dh = logoImg.height * ratio;
+        ctx.drawImage(logoImg, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    } else {
+        fillRoundRect(ctx, x, y, w, h, 10, THEME.primary);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.round(h * 0.45)}px Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('DW', x + w / 2, y + h * 0.65);
+        ctx.textAlign = 'left';
+    }
+};
+
+const formatDateSlash = (val) => {
     if (!val) return '---';
     try {
-        return new Date(val)
-            .toLocaleDateString('en-GB', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric'
-            })
-            .replace(/ /g, '/');
+        const d = new Date(val);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
     } catch {
         return String(val);
     }
 };
 
-const formatTimeOnly = (val) => {
+const formatDateMonthShort = (val) => {
     if (!val) return '---';
     try {
-        return new Date(val)
-            .toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-            })
-            .replace(' ', '');
+        return new Date(val).toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: '2-digit'
+        });
     } catch {
         return String(val);
     }
 };
 
-const formatDateAndTime = (val) => {
+const formatDateTimeFull = (val) => {
     if (!val) return '---';
-    return `${formatDateShort(val)} ${formatTimeOnly(val)}`;
+    try {
+        return new Date(val).toLocaleString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+        });
+    } catch {
+        return String(val);
+    }
 };
 
 // ==============================================================
@@ -333,89 +702,22 @@ const canvasToJpegBytes = (canvas) =>
     });
 
 // ==============================================================
-// DIABETESWALA EXECUTIVE CLINICAL HEADER & FOOTER
-// ==============================================================
-
-const drawInstitutionalTopBar = (ctx, labImg, labName, rightBadge = 'CLINICAL DIAGNOSTICS') => {
-    ctx.fillStyle = THEME.primary;
-    ctx.fillRect(0, 0, 1240, 108);
-
-    ctx.fillStyle = THEME.primaryBorder;
-    ctx.fillRect(0, 108, 1240, 5);
-
-    fillRoundRect(ctx, 56, 20, 74, 68, 14, '#ffffff');
-    if (labImg) {
-        ctx.save();
-        drawRoundedRectPath(ctx, 60, 24, 66, 60, 10);
-        ctx.clip();
-        ctx.drawImage(labImg, 60, 24, 66, 60);
-        ctx.restore();
-    } else {
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 28px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('DW', 93, 64);
-        ctx.textAlign = 'left';
-    }
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 30px Arial, sans-serif';
-    ctx.fillText('Diabeteswala', 152, 52);
-
-    ctx.fillStyle = '#c7d2fe';
-    ctx.font = 'bold 14px Arial, sans-serif';
-    ctx.fillText(
-        `DIAGNOSTICS & PREVENTIVE CARE  •  ${String(labName || 'CLINIC LAB').toUpperCase()}`,
-        152,
-        80
-    );
-
-    strokeRoundRect(ctx, 904, 30, 280, 48, 12, '#c7d2fe', 1.8);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(rightBadge, 1044, 60);
-    ctx.textAlign = 'left';
-};
-
-const drawClinicalFooterBar = (ctx, labName, pageNum, totalPages) => {
-    ctx.fillStyle = THEME.surface;
-    ctx.fillRect(0, 1676, 1240, 78);
-    ctx.strokeStyle = THEME.border;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, 1676);
-    ctx.lineTo(1240, 1676);
-    ctx.stroke();
-
-    ctx.fillStyle = THEME.primary;
-    ctx.fillRect(0, 1746, 1240, 8);
-
-    ctx.fillStyle = THEME.muted;
-    ctx.font = 'bold 15px Arial, sans-serif';
-    ctx.fillText(
-        `DIABETESWALA DIAGNOSTICS  •  ${String(labName || 'Authorized Clinical Laboratory').toUpperCase()}`,
-        56,
-        1718
-    );
-
-    ctx.fillStyle = THEME.primary;
-    ctx.textAlign = 'right';
-    ctx.font = 'bold 16px Arial, sans-serif';
-    ctx.fillText(`Page ${pageNum} of ${totalPages}`, 1184, 1718);
-    ctx.textAlign = 'left';
-};
-
-// ==============================================================
-// DYNAMIC MULTI-PAGE PROFESSIONAL CLINICAL REPORT BUILDER
+// DYNAMIC MULTI-PAGE REPORT GENERATOR
 // ==============================================================
 
 const generateSmartReportPdfBlob = async (reportData) => {
-    const [labImg, sigImg] = await Promise.all([
+    const qrEndpoint = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
+        BRAND.websiteUrl
+    )}`;
+
+    const [diabetesLogoImg, labImg, sigImg, siteQrImg] = await Promise.all([
+        tryLoadLocalPublicImage(BRAND.logoPath),
         tryLoadImage(reportData.labProfileImage),
-        tryLoadImage(reportData.signatureImage)
+        tryLoadImage(reportData.signatureImage),
+        tryLoadImage(qrEndpoint)
     ]);
 
+    const activeLogo = diabetesLogoImg || labImg;
     const patient = reportData.currentPatient || reportData.patients?.[0] || {};
     const testResults = Array.isArray(reportData.testResults) ? reportData.testResults : [];
     const keyParams = Array.isArray(reportData.keyParametersSummary)
@@ -423,721 +725,883 @@ const generateSmartReportPdfBlob = async (reportData) => {
         : [];
     const allTestNames =
         reportData.nameOfTest || testResults.map((t) => t.testName).filter(Boolean).join(', ');
-    const labName = reportData.labName || 'Diabeteswala Clinic Lab';
+    const labName = reportData.labName || `${BRAND.name} Clinic Lab`;
     const bookingId = reportData.bookingId || '---';
 
-    // 1. Dynamic Summary Pages (13 rows per page; 1 page if 0..13 rows, 2 pages if 14..26, etc.)
-    const SUMMARY_ROWS_PER_PAGE = 13;
-    const summaryChunks = [];
-    if (keyParams.length === 0) {
-        summaryChunks.push([]);
-    } else {
-        for (let i = 0; i < keyParams.length; i += SUMMARY_ROWS_PER_PAGE) {
-            summaryChunks.push(keyParams.slice(i, i + SUMMARY_ROWS_PER_PAGE));
-        }
-    }
+    // ----------------------------------------------------------------
+    // PRE-COMPUTE DYNAMIC PAGE COUNTS FOR DOCTOR SUMMARY & DETAIL PAGES
+    // ----------------------------------------------------------------
+    // A. Doctor Summary Pages (Tata 1mg Page 2 style: grouped by testName)
+    const DOC_SUM_START_Y_FIRST = 438;
+    const DOC_SUM_START_Y_NEXT = 310;
+    const DOC_SUM_MAX_Y = 1615;
+    const DOC_SUM_GROUP_H = 54;
+    const DOC_SUM_ROW_H = 68;
 
-    // 2. Dynamic Detail Pages (exact height-based pagination, zero forced empty pages)
-    const DETAIL_START_Y = 414;
-    const DETAIL_MAX_Y = 1318;
-    const GROUP_HEADER_H = 162;
-    const PARAM_ROW_H = 78;
-    const GROUP_GAP = 14;
-
-    const detailPageItems = [];
-    let currentChunks = [];
-    let simY = DETAIL_START_Y;
+    const docSummaryPages = [];
+    let dsChunks = [];
+    let dsY = DOC_SUM_START_Y_FIRST;
 
     testResults.forEach((group) => {
         const params = Array.isArray(group.parameters) ? group.parameters : [];
         if (params.length === 0) return;
 
-        if (simY + GROUP_HEADER_H + PARAM_ROW_H > DETAIL_MAX_Y && currentChunks.length > 0) {
-            detailPageItems.push(currentChunks);
-            currentChunks = [];
-            simY = DETAIL_START_Y;
+        if (dsY + DOC_SUM_GROUP_H + DOC_SUM_ROW_H > DOC_SUM_MAX_Y && dsChunks.length > 0) {
+            docSummaryPages.push(dsChunks);
+            dsChunks = [];
+            dsY = DOC_SUM_START_Y_NEXT;
         }
 
-        let sliceStart = 0;
-        while (sliceStart < params.length) {
-            if (simY + GROUP_HEADER_H + PARAM_ROW_H > DETAIL_MAX_Y && currentChunks.length > 0) {
-                detailPageItems.push(currentChunks);
-                currentChunks = [];
-                simY = DETAIL_START_Y;
+        let pStart = 0;
+        while (pStart < params.length) {
+            if (dsY + DOC_SUM_GROUP_H + DOC_SUM_ROW_H > DOC_SUM_MAX_Y && dsChunks.length > 0) {
+                docSummaryPages.push(dsChunks);
+                dsChunks = [];
+                dsY = DOC_SUM_START_Y_NEXT;
             }
-
-            simY += GROUP_HEADER_H;
-            const availableRows = Math.max(
-                1,
-                Math.floor((DETAIL_MAX_Y - simY) / PARAM_ROW_H)
-            );
-            const slice = params.slice(sliceStart, sliceStart + availableRows);
-            currentChunks.push({ group, paramsSlice: slice });
-            simY += slice.length * PARAM_ROW_H + GROUP_GAP;
-            sliceStart += slice.length;
+            dsY += DOC_SUM_GROUP_H;
+            const avail = Math.max(1, Math.floor((DOC_SUM_MAX_Y - dsY) / DOC_SUM_ROW_H));
+            const slice = params.slice(pStart, pStart + avail);
+            dsChunks.push({ testName: group.testName, paramsSlice: slice });
+            dsY += slice.length * DOC_SUM_ROW_H + 18;
+            pStart += slice.length;
         }
     });
+    if (dsChunks.length > 0) docSummaryPages.push(dsChunks);
 
-    if (currentChunks.length > 0) {
-        detailPageItems.push(currentChunks);
-    }
+    // B. Formal Detailed Pathology Pages (Tata 1mg Pages 9-35 style)
+    const DETAIL_START_Y = 582;
+    const DETAIL_MAX_Y = 1365;
+    const DETAIL_GROUP_TITLE_H = 44;
+    const DETAIL_ROW_H = 54;
 
-    const totalPages = 1 + summaryChunks.length + detailPageItems.length + 1;
+    const detailPages = [];
+    let dtChunks = [];
+    let dtY = DETAIL_START_Y;
+
+    testResults.forEach((group) => {
+        const params = Array.isArray(group.parameters) ? group.parameters : [];
+        if (params.length === 0) return;
+
+        const estCommentH = group.interpretation ? 135 : 24;
+        if (dtY + DETAIL_GROUP_TITLE_H + DETAIL_ROW_H > DETAIL_MAX_Y && dtChunks.length > 0) {
+            detailPages.push(dtChunks);
+            dtChunks = [];
+            dtY = DETAIL_START_Y;
+        }
+
+        let pStart = 0;
+        while (pStart < params.length) {
+            if (dtY + DETAIL_GROUP_TITLE_H + DETAIL_ROW_H > DETAIL_MAX_Y && dtChunks.length > 0) {
+                detailPages.push(dtChunks);
+                dtChunks = [];
+                dtY = DETAIL_START_Y;
+            }
+            dtY += DETAIL_GROUP_TITLE_H;
+            const isFinalSliceCheck = DETAIL_MAX_Y - dtY;
+            const avail = Math.max(1, Math.floor(isFinalSliceCheck / DETAIL_ROW_H));
+            const slice = params.slice(pStart, pStart + avail);
+            const isLastOfGroup = pStart + slice.length >= params.length;
+            dtChunks.push({
+                group,
+                paramsSlice: slice,
+                showComment: isLastOfGroup && Boolean(group.interpretation)
+            });
+            dtY += slice.length * DETAIL_ROW_H + (isLastOfGroup ? estCommentH : 22);
+            pStart += slice.length;
+        }
+    });
+    if (dtChunks.length > 0) detailPages.push(dtChunks);
+
+    const totalPages = 2 + docSummaryPages.length + detailPages.length + 1;
     const pageCanvases = [];
 
     // ==============================================================
-    // PAGE 1: EXECUTIVE CLINICAL COVER & ORDER DOSSIER
+    // PAGE 1: DIABETESWALA ADVERTISEMENT COVER
     // ==============================================================
     {
         const { canvas, ctx } = createA4Canvas();
-        drawInstitutionalTopBar(ctx, labImg, labName, 'SMART REPORT 3.0');
+        const write = (text, x, y, size, color, bold = false, align = 'left') => {
+            ctx.fillStyle = color;
+            ctx.font = `${bold ? 'bold ' : ''}${size}px Arial, sans-serif`;
+            ctx.textAlign = align;
+            ctx.fillText(text, x, y);
+            ctx.textAlign = 'left';
+        };
 
-        fillRoundRect(ctx, 56, 152, 1128, 224, 20, THEME.surface);
-        strokeRoundRect(ctx, 56, 152, 1128, 224, 20, THEME.lightBorder, 1.5);
+        ctx.fillStyle = '#fafaff';
+        ctx.fillRect(0, 0, 1240, 1754);
 
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(166, 264, 70, 0, Math.PI * 2);
-        ctx.fillStyle = THEME.primaryLight;
-        ctx.fill();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = THEME.primaryBorder;
-        ctx.stroke();
-
-        if (labImg) {
+        // Indigo hero band
+        const hero = ctx.createLinearGradient(0, 0, 1240, 620);
+        hero.addColorStop(0, THEME.primaryDark);
+        hero.addColorStop(1, THEME.primaryMid);
+        ctx.fillStyle = hero;
+        ctx.fillRect(0, 0, 1240, 590);
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        [330, 250, 170].forEach((r) => {
             ctx.beginPath();
-            ctx.arc(166, 264, 66, 0, Math.PI * 2);
-            ctx.clip();
-            ctx.drawImage(labImg, 100, 198, 132, 132);
-        } else {
-            ctx.fillStyle = THEME.primary;
-            ctx.font = 'bold 46px Arial, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('DW', 166, 280);
-            ctx.textAlign = 'left';
-        }
-        ctx.restore();
-
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText('ACCREDITED DIAGNOSTIC CENTER', 272, 204);
-
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 34px Arial, sans-serif';
-        ctx.fillText(labName, 272, 248);
-
-        ctx.fillStyle = THEME.muted;
-        ctx.font = '20px Arial, sans-serif';
-        ctx.fillText(
-            reportData.labAddress || 'Diabeteswala Integrated Clinical Pathology Laboratory',
-            272,
-            284
-        );
-
-        const tags = ['NABL Standard Protocol', 'Automated Analyzers', 'Verified Pathologist Sign-off'];
-        let tagX = 272;
-        tags.forEach((t) => {
-            drawCheckBadge(ctx, tagX + 10, 328, 9, THEME.primary);
-            ctx.fillStyle = THEME.text;
-            ctx.font = 'bold 15px Arial, sans-serif';
-            ctx.fillText(t, tagX + 26, 333);
-            tagX += ctx.measureText(t).width + 52;
+            ctx.arc(1130, 150, r, 0, Math.PI * 2);
+            ctx.fill();
         });
 
-        if (reportData.nablNumber) {
-            fillRoundRect(ctx, 944, 204, 210, 118, 16, '#ffffff');
-            strokeRoundRect(ctx, 944, 204, 210, 118, 16, THEME.primary, 2);
-            ctx.fillStyle = THEME.primary;
-            ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('NABL ACCREDITED', 1049, 242);
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 26px Arial, sans-serif';
-            ctx.fillText(reportData.nablNumber, 1049, 280);
-            ctx.fillStyle = THEME.muted;
-            ctx.font = 'bold 12px Arial, sans-serif';
-            ctx.fillText('QUALITY ASSURED', 1049, 304);
-            ctx.textAlign = 'left';
-        }
+        fillRoundRect(ctx, 72, 52, 128, 92, 18, '#ffffff');
+        drawLogoTile(ctx, activeLogo, 80, 58, 112, 80);
+        write(BRAND.name, 222, 100, 42, '#ffffff', true);
+        write(BRAND.tagline, 222, 132, 16, '#c7d2fe', true);
 
-        ctx.fillStyle = THEME.primary;
-        ctx.fillRect(56, 434, 8, 98);
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 48px Arial, sans-serif';
-        ctx.fillText('LABORATORY DIAGNOSTIC REPORT', 84, 480);
-        ctx.fillStyle = THEME.muted;
-        ctx.font = '21px Arial, sans-serif';
-        ctx.fillText(
-            'Clinical Biomarker Assessment, Reference Correlation & Specimen Audit',
-            84,
-            522
-        );
+        write('Take charge of', 72, 270, 74, '#ffffff', true);
+        write('your sugar.', 72, 352, 74, '#ffffff', true);
+        write('Diabetes and preventive care diagnostics, from test to follow-up.', 72, 408, 25, '#e0e7ff');
 
-        fillRoundRect(ctx, 56, 580, 1128, 392, 20, '#ffffff');
-        strokeRoundRect(ctx, 56, 580, 1128, 392, 20, THEME.border, 1.8);
-
-        fillRoundRect(ctx, 56, 580, 1128, 56, 20, THEME.primaryTint);
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.fillText('PATIENT & REQUISITION DOSSIER', 88, 615);
-
-        ctx.fillStyle = THEME.dark;
-        ctx.textAlign = 'right';
-        ctx.fillText(`BOOKING ID: ${bookingId}`, 1152, 615);
-        ctx.textAlign = 'left';
-
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 36px Arial, sans-serif';
-        ctx.fillText(patient.name || 'Patient', 88, 694);
-
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 19px Arial, sans-serif';
-        const demographic = [
-            patient.gender ? String(patient.gender).toUpperCase() : '',
-            patient.age ? `${patient.age} YEARS` : '',
-            patient.relation ? `RELATION: ${String(patient.relation).toUpperCase()}` : ''
-        ]
-            .filter(Boolean)
-            .join('   •   ');
-        ctx.fillText(demographic || 'PATIENT PROFILE', 88, 728);
-
-        ctx.strokeStyle = THEME.lightBorder;
-        ctx.beginPath();
-        ctx.moveTo(88, 756);
-        ctx.lineTo(1152, 756);
-        ctx.stroke();
-
-        const dossierRows = [
-            ['Referring Physician', reportData.referredBy || 'Self', 'Collection Mode', reportData.collectionType || 'Clinic Visit'],
-            ['Primary Specimen', reportData.sampleType || 'Blood', 'Sample Collected', formatDateAndTime(reportData.sampleCollectedOn)],
-            ['Sample Received', formatDateAndTime(reportData.sampleReceivedOn), 'Report Generated', formatDateAndTime(reportData.reportGeneratedOn || new Date())]
-        ];
-
-        let dy = 804;
-        dossierRows.forEach(([l1, v1, l2, v2]) => {
-            ctx.fillStyle = THEME.muted;
-            ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.fillText(l1, 88, dy);
-            ctx.fillText(l2, 628, dy);
-
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 19px Arial, sans-serif';
-            ctx.fillText(String(v1), 288, dy);
-            ctx.fillText(String(v2), 828, dy);
-            dy += 54;
+        // Patient card
+        fillRoundRect(ctx, 72, 452, 1096, 196, 24, '#ffffff');
+        strokeRoundRect(ctx, 72, 452, 1096, 196, 24, THEME.primaryBorder, 2);
+        write('Personal Health Smart Report, prepared for', 108, 500, 19, THEME.muted);
+        write(String(patient.name || 'Patient').slice(0, 36), 108, 550, 40, THEME.black, true);
+        [
+            ['Gender / age', `${patient.gender || 'N/A'} / ${patient.age || '--'} Yrs`, 108],
+            ['Sample collected', formatDateSlash(reportData.sampleCollectedOn), 420],
+            ['Booking ID', String(bookingId).slice(-24), 720]
+        ].forEach(([label, value, x]) => {
+            write(label, x, 590, 16, THEME.muted);
+            write(value, x, 622, 22, THEME.dark, true);
         });
 
-        fillRoundRect(ctx, 56, 1012, 1128, 224, 20, THEME.surface);
-        strokeRoundRect(ctx, 56, 1012, 1128, 224, 20, THEME.lightBorder, 1.5);
-
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 17px Arial, sans-serif';
-        ctx.fillText('INVESTIGATIONS & DIAGNOSTIC PANELS INCLUDED', 88, 1054);
-
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 24px Arial, sans-serif';
-        const panelLines = wrapCanvasText(ctx, allTestNames || 'Laboratory Investigation', 1050).slice(0, 3);
-        panelLines.forEach((ln, idx) => {
-            ctx.fillText(ln, 88, 1106 + idx * 38);
+        // Services grid
+        write(`Why choose ${BRAND.name}?`, 72, 718, 32, THEME.black, true);
+        [
+            ['Home sample collection', 'Book a test and give your sample at home.'],
+            ['Automated lab testing', 'Sugar, HbA1c and preventive health tests.'],
+            ['Smart Reports', 'Results with out-of-range values highlighted.'],
+            ['Trend tracking', 'Follow your sugar and vitals over time.'],
+            ['Doctor consultations', 'Discuss your results and next steps.'],
+            ['Reports online', 'View your reports on the portal.']
+        ].forEach(([title, desc], i) => {
+            const x = 72 + (i % 3) * 372;
+            const y = 744 + Math.floor(i / 3) * 154;
+            fillRoundRect(ctx, x, y, 352, 138, 18, '#ffffff');
+            strokeRoundRect(ctx, x, y, 352, 138, 18, THEME.lightBorder, 2);
+            drawVitalIconBadge(ctx, x + 42, y + 42, 26, [2, 1, 5, 3, 4, 0][i]);
+            write(title, x + 82, y + 49, 19, THEME.primary, true);
+            ctx.font = '17px Arial, sans-serif';
+            wrapCanvasText(ctx, desc, 310).forEach((ln, l) =>
+                write(ln, x + 20, y + 98 + l * 23, 17, THEME.text)
+            );
         });
 
-        fillRoundRect(ctx, 56, 1276, 1128, 178, 20, THEME.primaryTint);
-        strokeRoundRect(ctx, 56, 1276, 1128, 178, 20, THEME.primaryBorder, 1.5);
-
-        drawQrPatternOnCanvas(ctx, `${bookingId}-${patient.name}`, 84, 1300, 130);
-
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText('DIGITAL AUTHENTICITY & VERIFICATION', 248, 1332);
-
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 22px Arial, sans-serif';
-        ctx.fillText('Scan QR Code to Verify Diabeteswala Lab Report Integrity', 248, 1370);
-
-        ctx.fillStyle = THEME.text;
-        ctx.font = '18px Arial, sans-serif';
-        ctx.fillText(
-            'This diagnostic report is digitally compiled from verified analyzer readings and clinical validation.',
-            248,
-            1406
+        // Education table (American Diabetes Association diagnostic ranges)
+        write('Know your sugar numbers', 72, 1100, 32, THEME.black, true);
+        fillRoundRect(ctx, 72, 1122, 1096, 48, 10, THEME.primary);
+        ['Test', 'Normal', 'Prediabetes', 'Diabetes range'].forEach((h, i) =>
+            write(h, [96, 470, 690, 930][i], 1153, 18, '#ffffff', true)
         );
+        [
+            ['Fasting glucose (mg/dL)', 'Below 100', '100 to 125', '126 or above'],
+            ['2-hour glucose tolerance (mg/dL)', 'Below 140', '140 to 199', '200 or above'],
+            ['HbA1c (%)', 'Below 5.7', '5.7 to 6.4', '6.5 or above']
+        ].forEach((row, r) => {
+            const y = 1204 + r * 44;
+            row.forEach((cell, i) =>
+                write(cell, [96, 470, 690, 930][i], y, 18,
+                    [THEME.dark, THEME.normalGreen, '#b45309', THEME.alertText][i], true)
+            );
+            ctx.fillStyle = THEME.lightBorder;
+            ctx.fillRect(72, y + 15, 1096, 1.5);
+        });
+        write('General adult screening ranges (ADA), not for pregnancy. Diagnosis and personal targets need your doctor.',
+            72, 1337, 15, THEME.muted);
 
-        drawBarcodeOnCanvas(ctx, reportData.barcode || bookingId, 960, 1330, 194, 52);
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(reportData.barcode || bookingId, 1057, 1404);
-        ctx.textAlign = 'left';
+        // Call to action with QR
+        fillRoundRect(ctx, 72, 1366, 1096, 292, 28, THEME.primaryDark);
+        write('Book your next test today', 112, 1436, 38, '#ffffff', true);
+        write('Regular checks help you act early.', 112, 1478, 22, '#c7d2fe');
+        fillRoundRect(ctx, 112, 1512, 420, 62, 31, '#ffffff');
+        write(BRAND.website, 322, 1551, 23, THEME.primary, true, 'center');
+        write(`Email: ${BRAND.supportEmail}`, 112, 1620, 19, '#e0e7ff');
+        fillRoundRect(ctx, 884, 1390, 248, 244, 20, '#ffffff');
+        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 918, 1404, 180);
+        write('Scan to visit', 1008, 1615, 18, THEME.primary, true, 'center');
 
-        ctx.fillStyle = THEME.muted;
-        ctx.font = '17px Arial, sans-serif';
-        ctx.fillText(
-            'Confidential Medical Record • Prepared for clinical review by your attending physician.',
-            56,
-            1610
-        );
+        write(`${BRAND.name} Diagnostics • ${String(labName).slice(0, 60)}`, 72, 1712, 16, THEME.muted);
+        write(`Page 1/${totalPages}`, 1168, 1712, 16, THEME.muted, false, 'right');
 
-        drawClinicalFooterBar(ctx, labName, 1, totalPages);
         pageCanvases.push(canvas);
     }
 
     // ==============================================================
-    // SUMMARY PAGE(S): BIOMARKER HEALTH INDEX & KEY PARAMETERS
-    // ==============================================================
-    const score = Number(reportData.healthScore ?? 100);
-    const totalEval = keyParams.length;
-    const abnormalCount = keyParams.filter((p) => p.isAbnormal).length;
-    const normalCount = totalEval - abnormalCount;
-
-    summaryChunks.forEach((chunk, sIdx) => {
-        const { canvas, ctx } = createA4Canvas();
-        const pageNum = 2 + sIdx;
-        drawInstitutionalTopBar(ctx, labImg, labName, 'EXECUTIVE SUMMARY');
-
-        let y = 164;
-        if (sIdx === 0) {
-            ctx.fillStyle = THEME.primary;
-            ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.fillText('PATIENT BIOMARKER OVERVIEW', 56, 164);
-
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 38px Arial, sans-serif';
-            ctx.fillText(`${patient.name || 'Patient'}`, 56, 214);
-
-            ctx.fillStyle = THEME.muted;
-            ctx.font = '19px Arial, sans-serif';
-            ctx.fillText(
-                `Booking ID: ${bookingId}  •  ${patient.gender || 'N/A'}, ${patient.age || '--'} Yrs  •  Collected: ${formatDateShort(
-                    reportData.sampleCollectedOn
-                )}`,
-                56,
-                250
-            );
-
-            fillRoundRect(ctx, 56, 280, 1128, 200, 20, THEME.surface);
-            strokeRoundRect(ctx, 56, 280, 1128, 200, 20, THEME.border, 1.5);
-
-            const gx = 166;
-            const gy = 380;
-            const gr = 68;
-            ctx.beginPath();
-            ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.lineWidth = 14;
-            ctx.stroke();
-
-            const sweep = (Math.max(0, Math.min(100, score)) / 100) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.arc(gx, gy, gr, -Math.PI / 2, -Math.PI / 2 + sweep);
-            ctx.strokeStyle = score >= 75 ? THEME.normalGreen : score >= 45 ? THEME.primary : THEME.alertRed;
-            ctx.lineWidth = 14;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-
-            ctx.fillStyle = THEME.dark;
-            ctx.textAlign = 'center';
-            ctx.font = 'bold 38px Arial, sans-serif';
-            ctx.fillText(String(score), gx, gy + 8);
-            ctx.fillStyle = THEME.muted;
-            ctx.font = 'bold 12px Arial, sans-serif';
-            ctx.fillText('OUT OF 100', gx, gy + 32);
-            ctx.textAlign = 'left';
-
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 26px Arial, sans-serif';
-            ctx.fillText('Diabeteswala Biomarker Health Index', 284, 344);
-
-            ctx.fillStyle = THEME.text;
-            ctx.font = '18px Arial, sans-serif';
-            ctx.fillText(
-                'Consolidated clinical flag distribution across evaluated diagnostic parameters.',
-                284,
-                380
-            );
-
-            const statPills = [
-                { label: 'TOTAL EVALUATED', val: String(totalEval), bg: THEME.primaryLight, fg: THEME.primary, x: 284 },
-                { label: 'WITHIN RANGE', val: String(normalCount), bg: THEME.normalBg, fg: THEME.normalGreen, x: 540 },
-                { label: 'ATTENTION NEEDED', val: String(abnormalCount), bg: THEME.alertBg, fg: THEME.alertText, x: 796 }
-            ];
-            statPills.forEach((sp) => {
-                fillRoundRect(ctx, sp.x, 404, 234, 54, 12, sp.bg);
-                ctx.fillStyle = sp.fg;
-                ctx.font = 'bold 12px Arial, sans-serif';
-                ctx.fillText(sp.label, sp.x + 16, 424);
-                ctx.font = 'bold 22px Arial, sans-serif';
-                ctx.fillText(sp.val, sp.x + 16, 448);
-            });
-
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 24px Arial, sans-serif';
-            ctx.fillText('Key Parameters Summary', 56, 536);
-            y = 558;
-        } else {
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 24px Arial, sans-serif';
-            ctx.fillText('Key Parameters Summary (Continued)', 56, 168);
-            y = 194;
-        }
-
-        fillRoundRect(ctx, 56, y, 1128, 48, 10, THEME.primary);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText('PARAMETER / TEST', 76, y + 30);
-        ctx.textAlign = 'center';
-        ctx.fillText('OBSERVED RESULT', 680, y + 30);
-        ctx.fillText('REF. INTERVAL', 874, y + 30);
-        ctx.fillText('CLINICAL STATUS', 1074, y + 30);
-        ctx.textAlign = 'left';
-        y += 56;
-
-        if (chunk.length === 0) {
-            fillRoundRect(ctx, 56, y + 10, 1128, 90, 14, THEME.surface);
-            strokeRoundRect(ctx, 56, y + 10, 1128, 90, 14, THEME.lightBorder, 1.2);
-            ctx.fillStyle = THEME.muted;
-            ctx.font = 'bold 19px Arial, sans-serif';
-            ctx.fillText('No parameter values recorded in summary yet.', 84, y + 62);
-        } else {
-            chunk.forEach((kp, idx) => {
-                const rowH = 74;
-                fillRoundRect(ctx, 56, y, 1128, rowH, 10, idx % 2 === 0 ? '#ffffff' : THEME.surface);
-                strokeRoundRect(ctx, 56, y, 1128, rowH, 10, THEME.lightBorder, 1);
-
-                ctx.fillStyle = THEME.dark;
-                ctx.font = 'bold 19px Arial, sans-serif';
-                ctx.fillText(String(kp.parameterName || '---').slice(0, 38), 76, y + 32);
-
-                ctx.fillStyle = THEME.muted;
-                ctx.font = 'bold 13px Arial, sans-serif';
-                ctx.fillText(String(kp.testName || '').toUpperCase().slice(0, 48), 76, y + 56);
-
-                ctx.textAlign = 'center';
-                ctx.fillStyle = kp.isAbnormal ? THEME.alertText : THEME.dark;
-                ctx.font = 'bold 20px Arial, sans-serif';
-                ctx.fillText(`${kp.value ?? '---'} ${kp.unit || ''}`.trim(), 680, y + 44);
-
-                ctx.fillStyle = THEME.text;
-                ctx.font = '17px Arial, sans-serif';
-                const refStr = kp.minRef || kp.maxRef ? `${kp.minRef || '--'} - ${kp.maxRef || '--'}` : 'N/A';
-                ctx.fillText(refStr, 874, y + 44);
-
-                const pillBg = kp.isAbnormal ? THEME.alertBg : THEME.normalBg;
-                const pillFg = kp.isAbnormal ? THEME.alertText : THEME.normalGreen;
-                const pillLabel = kp.isAbnormal
-                    ? `${kp.status || 'ATTENTION'}${kp.flag && kp.flag !== 'Normal' ? ` (${kp.flag})` : ''}`
-                    : 'NORMAL';
-                fillRoundRect(ctx, 982, y + 20, 184, 34, 17, pillBg);
-                ctx.fillStyle = pillFg;
-                ctx.font = 'bold 14px Arial, sans-serif';
-                ctx.fillText(pillLabel, 1074, y + 42);
-                ctx.textAlign = 'left';
-
-                y += rowH + 6;
-            });
-        }
-
-        drawClinicalFooterBar(ctx, labName, pageNum, totalPages);
-        pageCanvases.push(canvas);
-    });
-
-    // ==============================================================
-    // DETAIL PAGES (DYNAMICALLY SIZED TO ACTUAL TESTS & PARAMETERS)
-    // ==============================================================
-
-    const drawDetailHeader = (ctx) => {
-        drawInstitutionalTopBar(ctx, labImg, labName, 'LABORATORY REPORT');
-
-        fillRoundRect(ctx, 56, 134, 1128, 254, 16, THEME.surface);
-        strokeRoundRect(ctx, 56, 134, 1128, 254, 16, THEME.lightBorder, 1.5);
-
-        const leftMeta = [
-            ['Patient Name', patient.name || '---'],
-            ['Age / Gender', `${patient.age || '--'} Yrs / ${patient.gender || '--'}`],
-            ['Booking / Order ID', bookingId],
-            ['Referred By', reportData.referredBy || 'Self'],
-            ['Sample Type', reportData.sampleType || 'Blood'],
-            ['Collection Address', String(reportData.collectionAddress || 'Clinic Visit').slice(0, 34)]
-        ];
-
-        let ly = 172;
-        leftMeta.forEach(([k, v]) => {
-            ctx.fillStyle = THEME.muted;
-            ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.fillText(k, 80, ly);
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 17px Arial, sans-serif';
-            ctx.textAlign = 'right';
-            ctx.fillText(String(v), 584, ly);
-            ctx.textAlign = 'left';
-            ly += 36;
-        });
-
-        ctx.strokeStyle = THEME.lightBorder;
-        ctx.beginPath();
-        ctx.moveTo(616, 152);
-        ctx.lineTo(616, 370);
-        ctx.stroke();
-
-        ctx.fillStyle = THEME.muted;
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText('Lab Barcode', 648, 174);
-        drawBarcodeOnCanvas(ctx, reportData.barcode || bookingId, 926, 150, 232, 26);
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 13px Arial, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(reportData.barcode || bookingId, 1158, 192);
-        ctx.textAlign = 'left';
-
-        const rightMeta = [
-            ['Sample Collected On', formatDateAndTime(reportData.sampleCollectedOn)],
-            ['Sample Received On', formatDateAndTime(reportData.sampleReceivedOn)],
-            ['Report Generated On', formatDateAndTime(reportData.reportGeneratedOn || new Date())],
-            ['Collection Type', reportData.collectionType || 'Clinic Visit']
-        ];
-
-        let ry = 224;
-        rightMeta.forEach(([k, v]) => {
-            ctx.fillStyle = THEME.muted;
-            ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.fillText(k, 648, ry);
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 17px Arial, sans-serif';
-            ctx.textAlign = 'right';
-            ctx.fillText(String(v), 1158, ry);
-            ctx.textAlign = 'left';
-            ry += 36;
-        });
-
-        ctx.fillStyle = THEME.muted;
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText('QC Status', 648, ry);
-        fillRoundRect(ctx, 1028, ry - 20, 130, 28, 8, THEME.normalBg);
-        strokeRoundRect(ctx, 1028, ry - 20, 130, 28, 8, THEME.normalBorder, 1);
-        ctx.fillStyle = THEME.normalGreen;
-        ctx.font = 'bold 14px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('VERIFIED', 1093, ry - 1);
-        ctx.textAlign = 'left';
-    };
-
-    const drawDetailFooter = (ctx, pageNumber, interpretationText) => {
-        if (interpretationText) {
-            fillRoundRect(ctx, 56, 1344, 1128, 96, 14, THEME.primaryTint);
-            strokeRoundRect(ctx, 56, 1344, 1128, 96, 14, THEME.primaryBorder, 1.4);
-
-            ctx.fillStyle = THEME.primary;
-            ctx.beginPath();
-            ctx.arc(88, 1380, 13, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('i', 88, 1386);
-            ctx.textAlign = 'left';
-
-            ctx.fillStyle = THEME.primaryDark;
-            ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.fillText('CLINICAL INTERPRETATION:', 114, 1385);
-
-            ctx.fillStyle = THEME.text;
-            ctx.font = '16px Arial, sans-serif';
-            const lines = wrapCanvasText(ctx, interpretationText, 810).slice(0, 2);
-            if (lines[0]) ctx.fillText(lines[0], 348, 1385);
-            if (lines[1]) ctx.fillText(lines[1], 114, 1416);
-        }
-
-        drawQrPatternOnCanvas(ctx, `${bookingId}-verify`, 56, 1480, 82);
-        ctx.fillStyle = THEME.muted;
-        ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText('SCAN QR TO', 152, 1514);
-        ctx.fillStyle = THEME.dark;
-        ctx.fillText('Verify Report', 152, 1538);
-
-        fillRoundRect(ctx, 456, 1466, 328, 166, 16, THEME.surface);
-        strokeRoundRect(ctx, 456, 1466, 328, 166, 16, THEME.lightBorder, 1.4);
-        if (sigImg) {
-            ctx.drawImage(sigImg, 540, 1480, 160, 68);
-        } else {
-            ctx.strokeStyle = THEME.primary;
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.moveTo(555, 1528);
-            ctx.quadraticCurveTo(585, 1490, 610, 1522);
-            ctx.quadraticCurveTo(635, 1545, 675, 1504);
-            ctx.stroke();
-        }
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Authorized Pathologist', 620, 1584);
-        ctx.fillStyle = THEME.muted;
-        ctx.font = 'bold 13px Arial, sans-serif';
-        ctx.fillText('MD PATHOLOGY • CLINICAL VALIDATION', 620, 1610);
-        ctx.textAlign = 'left';
-
-        fillRoundRect(ctx, 970, 1480, 214, 86, 14, '#ffffff');
-        strokeRoundRect(ctx, 970, 1480, 214, 86, 14, THEME.primary, 1.8);
-        drawCheckBadge(ctx, 1004, 1523, 14, THEME.primary);
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.fillText(reportData.nablNumber || 'NABL', 1032, 1518);
-        ctx.fillStyle = THEME.muted;
-        ctx.font = 'bold 12px Arial, sans-serif';
-        ctx.fillText('NABL ACCREDITED', 1032, 1542);
-
-        drawClinicalFooterBar(ctx, labName, pageNumber, totalPages);
-    };
-
-    const drawTableSectionHeader = (ctx, group, startY) => {
-        let y = startY;
-        const deptText = String(
-            group.department || `DEPARTMENT OF ${group.mainCategory || 'PATHOLOGY'}`
-        ).toUpperCase();
-
-        ctx.font = 'bold 18px Arial, sans-serif';
-        const pillW = Math.max(360, ctx.measureText(deptText).width + 64);
-        const pillX = (1240 - pillW) / 2;
-        fillRoundRect(ctx, pillX, y, pillW, 42, 21, THEME.primaryTint);
-        strokeRoundRect(ctx, pillX, y, pillW, 42, 21, THEME.primaryBorder, 1.6);
-        ctx.fillStyle = THEME.primary;
-        ctx.textAlign = 'center';
-        ctx.fillText(deptText, 620, y + 27);
-        ctx.textAlign = 'left';
-        y += 58;
-
-        fillRoundRect(ctx, 56, y, 1128, 48, 8, THEME.primary);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText('TEST PARAMETER & METHOD', 74, y + 30);
-        ctx.textAlign = 'center';
-        ctx.fillText('OBSERVED VALUE', 716, y + 30);
-        ctx.fillText('UNIT', 880, y + 30);
-        ctx.fillText('BIO. REF. INTERVAL', 1072, y + 30);
-        ctx.textAlign = 'left';
-        y += 62;
-
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 20px Arial, sans-serif';
-        ctx.fillText(String(group.testName || 'Laboratory Test').toUpperCase(), 68, y + 20);
-
-        const catText = `CATEGORY: ${String(group.category || 'GENERAL').toUpperCase()}`;
-        fillRoundRect(ctx, 810, y - 4, 186, 34, 8, THEME.surface);
-        strokeRoundRect(ctx, 810, y - 4, 186, 34, 8, THEME.border, 1);
-        ctx.fillStyle = THEME.text;
-        ctx.font = 'bold 13px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(catText.slice(0, 20), 903, y + 18);
-
-        const smpText = `SAMPLE: ${String(group.sampleType || 'BLOOD').toUpperCase()}`;
-        fillRoundRect(ctx, 1010, y - 4, 174, 34, 8, THEME.primaryTint);
-        strokeRoundRect(ctx, 1010, y - 4, 174, 34, 8, THEME.primaryBorder, 1);
-        ctx.fillStyle = THEME.primary;
-        ctx.fillText(smpText.slice(0, 18), 1097, y + 18);
-        ctx.textAlign = 'left';
-
-        y += 42;
-        ctx.strokeStyle = THEME.lightBorder;
-        ctx.beginPath();
-        ctx.moveTo(56, y);
-        ctx.lineTo(1184, y);
-        ctx.stroke();
-        return y + 10;
-    };
-
-    detailPageItems.forEach((chunksOnPage, idx) => {
-        const { canvas, ctx } = createA4Canvas();
-        const pageNum = 2 + summaryChunks.length + idx;
-        drawDetailHeader(ctx);
-
-        let y = DETAIL_START_Y;
-        const interpretations = [];
-
-        chunksOnPage.forEach(({ group, paramsSlice }) => {
-            y = drawTableSectionHeader(ctx, group, y);
-            if (group.interpretation && !interpretations.includes(group.interpretation)) {
-                interpretations.push(group.interpretation);
-            }
-
-            paramsSlice.forEach((param) => {
-                ctx.fillStyle = THEME.dark;
-                ctx.font = 'bold 19px Arial, sans-serif';
-                ctx.fillText(String(param.name || '').slice(0, 44), 68, y + 24);
-
-                ctx.fillStyle = THEME.muted;
-                ctx.font = 'bold 13px Arial, sans-serif';
-                ctx.fillText(
-                    `METHOD: ${String(param.method || 'N/A').toUpperCase()}  •  MACHINE: ${String(
-                        param.machine || 'AUTOMATED'
-                    ).toUpperCase()}`.slice(0, 62),
-                    68,
-                    y + 48
-                );
-
-                ctx.textAlign = 'center';
-                if (param.isAbnormal) {
-                    fillRoundRect(ctx, 666, y + 6, 100, 36, 8, THEME.alertBg);
-                    ctx.fillStyle = THEME.alertText;
-                } else {
-                    ctx.fillStyle = THEME.dark;
-                }
-                ctx.font = 'bold 20px Arial, sans-serif';
-                const valLabel = param.isAbnormal
-                    ? `${param.value ?? '---'} (${param.flag === 'Low' ? 'L' : 'H'})`
-                    : String(param.value ?? '---');
-                ctx.fillText(valLabel, 716, y + 31);
-
-                ctx.fillStyle = THEME.text;
-                ctx.font = '18px Arial, sans-serif';
-                ctx.fillText(param.unit || '---', 880, y + 31);
-
-                const refRange =
-                    param.minRef || param.maxRef
-                        ? `${param.minRef || '--'} - ${param.maxRef || '--'}`
-                        : 'N/A';
-                ctx.fillText(refRange, 1072, y + 31);
-                ctx.textAlign = 'left';
-
-                y += 70;
-                ctx.strokeStyle = '#f1f5f9';
-                ctx.beginPath();
-                ctx.moveTo(56, y);
-                ctx.lineTo(1184, y);
-                ctx.stroke();
-                y += 8;
-            });
-
-            y += GROUP_GAP;
-        });
-
-        drawDetailFooter(ctx, pageNum, interpretations.join('  •  '));
-        pageCanvases.push(canvas);
-    });
-
-    // ==============================================================
-    // FINAL PAGE: SPECIMEN CHAIN-OF-CUSTODY & CLINICAL ADVISORY
+    // PAGE 2: PERSONALIZED SUMMARY & VITAL PARAMETERS (Healthians Style in #3d3f96)
     // ==============================================================
     {
         const { canvas, ctx } = createA4Canvas();
-        drawInstitutionalTopBar(ctx, labImg, labName, 'QUALITY & ADVISORY');
+
+        // Top Full-Width Indigo Header Bar
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(0, 0, 1240, 108);
+
+        // Logo on left in clean white pill + Brand Name
+        fillRoundRect(ctx, 44, 18, 92, 72, 14, '#ffffff');
+        drawLogoTile(ctx, activeLogo, 50, 22, 80, 64);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 34px Arial, sans-serif';
+        ctx.fillText(BRAND.name, 154, 66);
+
+        ctx.font = 'bold 30px Arial, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Smart Report 3.0', 1192, 66);
+        ctx.textAlign = 'left';
+
+        // Subheader Metadata Row
+        ctx.fillStyle = THEME.primary;
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText('HEALTH ANALYSIS', 48, 158);
+
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 28px Arial, sans-serif';
+        ctx.fillText('Personalized Summary & Vital Parameters', 48, 196);
+
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 19px Arial, sans-serif';
+        ctx.fillText(String(patient.name || 'Patient').toUpperCase(), 1192, 168);
+        ctx.fillStyle = THEME.muted;
+        ctx.font = '15px Arial, sans-serif';
+        ctx.fillText(
+            `Booking ID : ${bookingId} | Sample Collection Date : ${formatDateMonthShort(
+                reportData.sampleCollectedOn
+            )}`,
+            1192,
+            196
+        );
+        ctx.textAlign = 'left';
+
+        ctx.strokeStyle = THEME.border;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(48, 222);
+        ctx.lineTo(1192, 222);
+        ctx.stroke();
+
+        // Left Greeting & Vital Count Intro
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 25px Arial, sans-serif';
+        ctx.fillText(`${String(patient.name || 'Patient').toUpperCase()},`, 48, 286);
+
+        ctx.fillStyle = THEME.text;
+        ctx.font = '20px Arial, sans-serif';
+        const intro1 = wrapCanvasText(
+            ctx,
+            'Congratulations, We have successfully completed your health diagnosis. This is a big step towards staying on top of your health and identify potential to improve!',
+            770
+        );
+        intro1.forEach((ln, idx) => ctx.fillText(ln, 48, 324 + idx * 30));
+
+        const vitalItems = keyParams.slice(0, 10);
+        const vitalCount = vitalItems.length || testResults.length;
+
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 23px Arial, sans-serif';
+        ctx.fillText(
+            `${vitalCount} Vital Health Parameters of a Human Body Ecosystem`,
+            48,
+            422
+        );
+
+        ctx.fillStyle = THEME.text;
+        ctx.font = '19px Arial, sans-serif';
+        const intro2 = wrapCanvasText(
+            ctx,
+            'Below are the health parameters which require routine checkups for primary healthcare. The view also includes personalised information depending on the tests you have taken.',
+            770
+        );
+        intro2.forEach((ln, idx) => ctx.fillText(ln, 48, 458 + idx * 28));
+
+        // Right "Your Health Score" Square Box (#3d3f96)
+        const score = Number(reportData.healthScore ?? 100);
+        fillRoundRect(ctx, 906, 258, 284, 256, 8, THEME.primary);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.fillText('Your Health Score', 1048, 302);
+
+        ctx.beginPath();
+        ctx.arc(1048, 392, 66, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.font = 'bold 54px Arial, sans-serif';
+        ctx.fillText(String(score), 1048, 404);
+        ctx.font = '17px Arial, sans-serif';
+        ctx.fillText('Out of 100', 1048, 434);
+
+        ctx.font = 'italic 14px Arial, sans-serif';
+        ctx.fillStyle = '#e0e7ff';
+        ctx.fillText('*Calculated from test reports', 1048, 492);
+        ctx.textAlign = 'left';
+
+        // Center Human Body Constellation Silhouette
+        drawHumanBodyEcosystem(ctx, 620, 560, 1020);
+
+        // Flank Left (up to 5) & Right (up to 5) Vital Parameter Cards
+        const leftItems = [];
+        const rightItems = [];
+        vitalItems.forEach((item, idx) => {
+            if (idx % 2 === 0) leftItems.push({ item, idx });
+            else rightItems.push({ item, idx });
+        });
+
+        const drawVitalRowItem = (entry, isLeft, slotIdx) => {
+            const { item, idx } = entry;
+            const rowY = 626 + slotIdx * 188;
+            const iconX = isLeft ? 88 : 836;
+            const textX = isLeft ? 154 : 902;
+            const maxTextW = isLeft ? 280 : 284;
+
+            drawVitalIconBadge(ctx, iconX, rowY + 34, 40, idx);
+
+            ctx.fillStyle = THEME.black;
+            ctx.font = 'bold 22px Arial, sans-serif';
+            const titleLines = wrapCanvasText(
+                ctx,
+                item.parameterName || item.testName || 'Vital Parameter',
+                maxTextW
+            ).slice(0, 2);
+            titleLines.forEach((ln, lIdx) => {
+                ctx.fillText(ln, textX, rowY + 18 + lIdx * 26);
+            });
+
+            const valOffsetY = rowY + 22 + titleLines.length * 26;
+            ctx.fillStyle = THEME.text;
+            ctx.font = 'bold 17px Arial, sans-serif';
+            ctx.fillText(
+                `${item.testName ? `${String(item.testName).slice(0, 22)}: ` : ''}${item.value ?? '---'
+                    } ${item.unit || ''}`.trim(),
+                textX,
+                valOffsetY
+            );
+
+            // Status dot + Concern / Everything looks good
+            const dotY = valOffsetY + 24;
+            const isBad = Boolean(item.isAbnormal);
+            ctx.fillStyle = isBad ? THEME.alertRed : THEME.normalGreen;
+            ctx.beginPath();
+            ctx.arc(textX + 5, dotY - 5, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = 'bold 17px Arial, sans-serif';
+            ctx.fillText(
+                isBad ? 'Concern' : 'Everything looks good',
+                textX + 16,
+                dotY
+            );
+        };
+
+        leftItems.slice(0, 5).forEach((entry, sIdx) => drawVitalRowItem(entry, true, sIdx));
+        rightItems.slice(0, 5).forEach((entry, sIdx) => drawVitalRowItem(entry, false, sIdx));
+
+        // Bottom Full-Width Indigo Bar
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(0, 1668, 1240, 86);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText(`${BRAND.name} • ${BRAND.website}`, 48, 1718);
+        ctx.textAlign = 'right';
+        ctx.fillText(`Page 2/${totalPages}`, 1192, 1718);
+        ctx.textAlign = 'left';
+
+        pageCanvases.push(canvas);
+    }
+
+    // ==============================================================
+    // DOCTOR SUMMARY PAGES (Tata 1mg Pages 2–8 Clean Summary Format)
+    // ==============================================================
+    const drawDoctorSummaryHeader = (ctx) => {
+        ctx.fillStyle = THEME.primaryTint;
+        ctx.fillRect(0, 0, 1240, 140);
+
+        drawLogoTile(ctx, activeLogo, 48, 28, 96, 68);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 28px Arial, sans-serif';
+        ctx.fillText(`${BRAND.name} Labs`, 160, 74);
+
+        // 4-column top metadata strip
+        const cols = [
+            ['Patient ID', bookingId, 520],
+            ['Date of Collection', formatDateSlash(reportData.sampleCollectedOn), 690],
+            ['Prepared for', patient.name || 'Patient', 900],
+            ['Gender/age', `${patient.gender || '--'} / ${patient.age || '--'} Yrs`, 1044]
+        ];
+        cols.forEach(([lbl, val, x]) => {
+            ctx.fillStyle = THEME.muted;
+            ctx.font = '16px Arial, sans-serif';
+            ctx.fillText(lbl, x, 50);
+            ctx.fillStyle = THEME.black;
+            ctx.font = 'bold 19px Arial, sans-serif';
+            ctx.fillText(String(val).slice(0, 18), x, 82);
+        });
+
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(0, 140, 1240, 3);
+    };
+
+    docSummaryPages.forEach((chunks, sIdx) => {
+        const { canvas, ctx } = createA4Canvas();
+        const pageNum = 3 + sIdx;
+        drawDoctorSummaryHeader(ctx);
+
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 34px Arial, sans-serif';
+        ctx.fillText('Doctor Summary', 48, 204);
+
+        ctx.fillStyle = THEME.text;
+        ctx.font = '19px Arial, sans-serif';
+        ctx.fillText(
+            String(allTestNames || 'Comprehensive Health Checkup With Smart Report').slice(0, 82),
+            48,
+            238
+        );
+
+        let y = DOC_SUM_START_Y_NEXT;
+        if (sIdx === 0) {
+            fillRoundRect(ctx, 48, 260, 1144, 96, 10, THEME.noteBg);
+            strokeRoundRect(ctx, 48, 260, 1144, 96, 10, THEME.noteBorder, 1);
+            ctx.fillStyle = THEME.dark;
+            ctx.font = 'bold 17px Arial, sans-serif';
+            ctx.fillText('Note', 70, 294);
+            ctx.font = '16px Arial, sans-serif';
+            ctx.fillStyle = THEME.text;
+            const nLines = wrapCanvasText(
+                ctx,
+                'This is an electronically generated summary of clinically significant parameters of the attached report. It is advised to read this summary in conjunction with the attached report and to correlate it clinically. Out-of-range values are highlighted.',
+                1020
+            );
+            nLines.slice(0, 3).forEach((ln, lIdx) => ctx.fillText(ln, 134, 294 + lIdx * 24));
+            y = DOC_SUM_START_Y_FIRST;
+        }
+
+        // Table Header
+        ctx.strokeStyle = THEME.border;
+        ctx.beginPath();
+        ctx.moveTo(48, y - 42);
+        ctx.lineTo(1192, y - 42);
+        ctx.stroke();
+
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 19px Arial, sans-serif';
+        ctx.fillText('Test Name', 56, y - 14);
+        ctx.fillText('Result', 510, y - 14);
+        ctx.fillText('Bio. Ref. Interval', 720, y - 14);
+        ctx.fillText('Status', 1020, y - 14);
+        y += 6;
+
+        const colDate = formatDateMonthShort(reportData.sampleCollectedOn);
+
+        chunks.forEach(({ testName, paramsSlice }) => {
+            // Group Banner (Indigo tint bar)
+            fillRoundRect(ctx, 48, y, 1144, 42, 6, THEME.primaryLight);
+            ctx.fillStyle = THEME.black;
+            ctx.font = 'bold 18px Arial, sans-serif';
+            ctx.fillText(String(testName || '').slice(0, 42), 64, y + 27);
+            ctx.fillStyle = THEME.primary;
+            ctx.fillText(colDate, 510, y + 27);
+            y += 48;
+
+            paramsSlice.forEach((param) => {
+                ctx.fillStyle = param.isAbnormal ? THEME.black : THEME.text;
+                ctx.font = `${param.isAbnormal ? 'bold' : ''} 18px Arial, sans-serif`.trim();
+                ctx.fillText(String(param.name || '').slice(0, 36), 64, y + 36);
+
+                ctx.fillStyle = param.isAbnormal ? THEME.alertText : THEME.black;
+                ctx.font = 'bold 18px Arial, sans-serif';
+                ctx.fillText(`${param.value ?? '---'} ${param.unit || ''}`.trim(), 510, y + 36);
+
+                ctx.fillStyle = THEME.text;
+                ctx.font = '18px Arial, sans-serif';
+                const refTxt =
+                    param.minRef || param.maxRef ? `${param.minRef || '--'} - ${param.maxRef || '--'}` : 'N/A';
+                ctx.fillText(refTxt, 720, y + 36);
+
+                // Status Pill
+                const stBg = param.isAbnormal ? THEME.alertBg : THEME.normalBg;
+                const stFg = param.isAbnormal ? THEME.alertText : THEME.normalGreen;
+                const stTxt = param.isAbnormal
+                    ? `${param.flag || 'Attention'}`
+                    : 'Normal';
+                fillRoundRect(ctx, 1016, y + 14, 150, 32, 16, stBg);
+                ctx.fillStyle = stFg;
+                ctx.font = 'bold 15px Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(stTxt, 1091, y + 35);
+                ctx.textAlign = 'left';
+
+                y += DOC_SUM_ROW_H;
+                ctx.strokeStyle = THEME.lightBorder;
+                ctx.beginPath();
+                ctx.moveTo(48, y - 4);
+                ctx.lineTo(1192, y - 4);
+                ctx.stroke();
+            });
+
+            y += 14;
+        });
+
+        ctx.fillStyle = THEME.muted;
+        ctx.font = 'italic 16px Arial, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`Page ${pageNum}/${totalPages}`, 1192, 1710);
+        ctx.textAlign = 'left';
+
+        pageCanvases.push(canvas);
+    });
+
+    // ==============================================================
+    // FORMAL CLINICAL LAB REPORT SHEETS (Tata 1mg Pages 9–35 Layout)
+    // ==============================================================
+    const drawFormalLabHeader = (ctx, groupSampleType, departmentName) => {
+        // Top Brand Header
+        drawLogoTile(ctx, activeLogo, 48, 28, 108, 66);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 34px Arial, sans-serif';
+        ctx.fillText(`${BRAND.name} `, 170, 72);
+        const dwW = ctx.measureText(`${BRAND.name} `).width;
+        ctx.fillStyle = THEME.primary;
+        ctx.fillText('| Labs', 170 + dwW, 72);
+
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 19px Arial, sans-serif';
+        ctx.fillText(`${labName}`, 48, 124);
+        ctx.fillStyle = THEME.muted;
+        ctx.font = '14px Arial, sans-serif';
+        ctx.fillText(
+            reportData.labAddress || 'Authorized Clinical Diagnostics & Diabetes Care Laboratory',
+            48,
+            148
+        );
+        ctx.fillText(
+            `Web: ${BRAND.website}   •   Email: ${BRAND.supportEmail}   •   NABL: ${reportData.nablNumber || 'Certified'
+            }`,
+            48,
+            172
+        );
+
+        // Right NABL Seal + Trust Stats
+        fillRoundRect(ctx, 790, 32, 106, 106, 53, THEME.primaryTint);
+        strokeRoundRect(ctx, 790, 32, 106, 106, 53, THEME.primary, 2);
+        ctx.fillStyle = THEME.primary;
+        ctx.font = 'bold 14px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('NABL', 843, 72);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 12px Arial, sans-serif';
+        ctx.fillText(reportData.nablNumber || 'ACCREDITED', 843, 94);
+        ctx.fillStyle = THEME.muted;
+        ctx.font = '10px Arial, sans-serif';
+        ctx.fillText('CERTIFIED', 843, 112);
+        ctx.textAlign = 'left';
+
+        ctx.fillStyle = THEME.primary;
+        ctx.font = 'bold 18px Arial, sans-serif';
+        ctx.fillText('Trusted Care Brand', 970, 56);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 15px Arial, sans-serif';
+        ctx.fillText('100% Verified Reports', 970, 86);
+        ctx.fillText('Automated LIMS Lab', 970, 112);
+
+        // PO / Order No + Barcode row
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText(`Order No : ${bookingId}`, 52, 224);
+        drawBarcodeOnCanvas(ctx, reportData.barcode || bookingId, 760, 198, 430, 36);
+
+        // Double-Bordered Patient & Specimen Metadata Box
+        ctx.strokeStyle = THEME.black;
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(48, 240, 1144, 152);
+
+        const metaLeft = [
+            ['Customer Name', patient.name || 'Patient'],
+            ['Age/Gender', `${patient.age || '--'}Y / ${patient.gender || '--'}`],
+            ['Lab Visit ID', bookingId],
+            ['Barcode ID', reportData.barcode || bookingId],
+            ['Sample Type', groupSampleType || reportData.sampleType || 'Blood']
+        ];
+        let my = 268;
+        metaLeft.forEach(([k, v]) => {
+            ctx.fillStyle = THEME.black;
+            ctx.font = '16px Arial, sans-serif';
+            ctx.fillText(k, 62, my);
+            ctx.font = 'bold 16px Arial, sans-serif';
+            ctx.fillText(`:  ${v}`, 260, my);
+            my += 27;
+        });
+
+        const metaRight = [
+            ['Collected Via', labName],
+            ['Referred By', reportData.referredBy || 'Self'],
+            ['Collection Date', formatDateTimeFull(reportData.sampleCollectedOn)],
+            ['Report Date', formatDateTimeFull(reportData.reportGeneratedOn || new Date())],
+            ['Report Status', 'Final Report']
+        ];
+        let rmy = 268;
+        metaRight.forEach(([k, v]) => {
+            ctx.fillStyle = THEME.black;
+            ctx.font = '16px Arial, sans-serif';
+            ctx.fillText(k, 624, rmy);
+            ctx.font = 'bold 16px Arial, sans-serif';
+            ctx.fillText(`:  ${String(v).slice(0, 30)}`, 816, rmy);
+            rmy += 27;
+        });
+
+        // Centered Department Heading + Panel Box
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 21px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+            String(departmentName || 'PATHOLOGY').toUpperCase(),
+            620,
+            432
+        );
+
+        ctx.strokeStyle = THEME.black;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(48, 446, 1144, 42);
+        ctx.fillStyle = THEME.primary;
+        ctx.font = 'bold 19px Arial, sans-serif';
+        ctx.fillText(
+            String(allTestNames || 'DIAGNOSTIC PANEL').toUpperCase().slice(0, 72),
+            620,
+            474
+        );
+        ctx.textAlign = 'left';
+
+        // 5-Column Formal Table Header
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 18px Arial, sans-serif';
+        ctx.fillText('Test Name', 48, 524);
+        ctx.fillText('Result', 418, 524);
+        ctx.fillText('Unit', 590, 524);
+        ctx.fillText('Bio. Ref. Interval', 720, 524);
+        ctx.fillText('Method', 964, 524);
+
+        ctx.strokeStyle = THEME.primary;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(48, 536);
+        ctx.lineTo(1192, 536);
+        ctx.stroke();
+
+        // Subtle Center Watermark
+        ctx.save();
+        ctx.fillStyle = 'rgba(61, 63, 150, 0.05)';
+        ctx.font = 'bold 92px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(BRAND.name, 620, 960);
+        ctx.restore();
+    };
+
+    const drawFormalLabFooter = (ctx, pageNum) => {
+        // Bottom QR + Address + Pathologist Signature + Digital Copy QR
+        drawQrBlock(ctx, siteQrImg, `${BRAND.websiteUrl}/nabl`, 48, 1468, 108);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 11px Arial, sans-serif';
+        ctx.fillText('NABL certificate', 52, 1460);
+
+        ctx.fillStyle = THEME.muted;
+        ctx.font = '15px Arial, sans-serif';
+        ctx.fillText('This test has been performed at', 240, 1492);
+        ctx.fillStyle = THEME.primary;
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.fillText(labName.toUpperCase(), 240, 1520);
+        ctx.fillStyle = THEME.text;
+        ctx.font = '15px Arial, sans-serif';
+        const addrLines = wrapCanvasText(
+            ctx,
+            reportData.labAddress || `${BRAND.name} Diagnostics Lab`,
+            360
+        ).slice(0, 2);
+        addrLines.forEach((ln, idx) => ctx.fillText(ln, 240, 1546 + idx * 20));
+
+        // Pathologist Signature
+        if (sigImg) {
+            ctx.drawImage(sigImg, 670, 1446, 160, 62);
+        } else {
+            ctx.strokeStyle = THEME.black;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(680, 1496);
+            ctx.quadraticCurveTo(710, 1460, 735, 1492);
+            ctx.quadraticCurveTo(758, 1510, 795, 1472);
+            ctx.stroke();
+        }
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 15px Arial, sans-serif';
+        ctx.fillText('Consultant Pathologist', 670, 1532);
+        ctx.fillStyle = THEME.muted;
+        ctx.font = '13px Arial, sans-serif';
+        ctx.fillText('MBBS, MD (Pathology)', 670, 1552);
+
+        // Right QR for Digital Copy
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 14px Arial, sans-serif';
+        ctx.fillText('Scan for digital copy', 1054, 1460);
+        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 1072, 1468, 108);
+
+        ctx.fillStyle = THEME.muted;
+        ctx.font = 'bold 14px Arial, sans-serif';
+        ctx.fillText('* The parameters marked outside interval are highlighted in bold.', 166, 1618);
+
+        ctx.fillStyle = THEME.black;
+        ctx.textAlign = 'right';
+        ctx.fillText(`Page ${pageNum} of ${totalPages}`, 1192, 1626);
+        ctx.textAlign = 'left';
+
+        // Bottom Indigo Footer Strip
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(0, 1656, 1240, 98);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`—  ${BRAND.name} State of the Art Diagnostics  —`, 620, 1696);
+        ctx.font = '16px Arial, sans-serif';
+        ctx.fillStyle = '#e0e7ff';
+        ctx.fillText(
+            `Visit ${BRAND.website}  •  Accurate Lab Reports  •  Diabetes & Preventive Care`,
+            620,
+            1728
+        );
+        ctx.textAlign = 'left';
+    };
+
+    detailPages.forEach((chunks, dIdx) => {
+        const { canvas, ctx } = createA4Canvas();
+        const pageNum = 3 + docSummaryPages.length + dIdx;
+        const firstGroup = chunks[0]?.group || {};
+        drawFormalLabHeader(
+            ctx,
+            firstGroup.sampleType || reportData.sampleType || 'Blood',
+            firstGroup.department || firstGroup.mainCategory || 'PATHOLOGY'
+        );
+
+        let y = DETAIL_START_Y;
+        chunks.forEach(({ group, paramsSlice, showComment }) => {
+            ctx.fillStyle = THEME.black;
+            ctx.font = 'bold 19px Arial, sans-serif';
+            ctx.fillText(group.testName || 'Laboratory Test', 48, y);
+            y += DETAIL_GROUP_TITLE_H;
+
+            paramsSlice.forEach((param) => {
+                ctx.fillStyle = THEME.black;
+                ctx.font = '17px Arial, sans-serif';
+                ctx.fillText(String(param.name || '').slice(0, 34), 48, y);
+
+                ctx.fillStyle = param.isAbnormal ? THEME.alertText : THEME.black;
+                ctx.font = `${param.isAbnormal ? 'bold' : ''} 18px Arial, sans-serif`.trim();
+                ctx.fillText(String(param.value ?? '---'), 418, y);
+
+                ctx.fillStyle = THEME.black;
+                ctx.font = '16px Arial, sans-serif';
+                ctx.fillText(param.unit || '---', 590, y);
+
+                const refStr =
+                    param.minRef || param.maxRef ? `${param.minRef || '--'} - ${param.maxRef || '--'}` : 'N/A';
+                ctx.fillText(refStr, 720, y);
+
+                ctx.fillStyle = THEME.text;
+                ctx.font = '15px Arial, sans-serif';
+                ctx.fillText(String(param.method || 'Automated').slice(0, 22), 964, y);
+
+                y += DETAIL_ROW_H;
+            });
+
+            if (showComment && group.interpretation) {
+                ctx.fillStyle = THEME.black;
+                ctx.font = 'bold 17px Arial, sans-serif';
+                ctx.fillText('Comment:', 48, y + 8);
+                ctx.font = '15px Arial, sans-serif';
+                ctx.fillStyle = THEME.text;
+                const cLines = wrapCanvasText(ctx, group.interpretation, 1130).slice(0, 3);
+                cLines.forEach((ln, idx) => ctx.fillText(ln, 48, y + 36 + idx * 22));
+                y += 46 + cLines.length * 22;
+            } else {
+                y += 22;
+            }
+        });
+
+        drawFormalLabFooter(ctx, pageNum);
+        pageCanvases.push(canvas);
+    });
+
+    // ==============================================================
+    // FINAL PAGE: QUALITY ASSURANCE, SPECIMEN AUDIT & DISCLAIMER
+    // ==============================================================
+    {
+        const { canvas, ctx } = createA4Canvas();
+
+        // Top Header
+        drawLogoTile(ctx, activeLogo, 48, 32, 108, 68);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 34px Arial, sans-serif';
+        ctx.fillText(`${BRAND.name} `, 170, 76);
+        const dwW = ctx.measureText(`${BRAND.name} `).width;
+        ctx.fillStyle = THEME.primary;
+        ctx.fillText('| Labs', 170 + dwW, 76);
 
         ctx.fillStyle = THEME.primary;
         ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText('PRE-ANALYTICAL AUDIT', 56, 162);
+        ctx.textAlign = 'right';
+        ctx.fillText(BRAND.website, 1192, 74);
+        ctx.textAlign = 'left';
+
+        // Banner Title
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(180, 146, 880, 8);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 34px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ENSURING ACCURACY IN EVERY SINGLE REPORT', 620, 198);
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(180, 218, 880, 8);
 
         ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 30px Arial, sans-serif';
-        ctx.fillText('Specimen & Vial Chain-of-Custody Log', 56, 202);
+        ctx.font = 'bold 22px Arial, sans-serif';
+        ctx.fillText('Following a 3-step clinical review process:', 620, 276);
+        ctx.textAlign = 'left';
 
-        let sy = 230;
-        fillRoundRect(ctx, 56, sy, 1128, 48, 10, THEME.primary);
+        // 3-Step Review Cards
+        const steps = [
+            ['1. Precision Analysis', 'Advanced automated systems analyze samples with calibrated precision.'],
+            ['2. Technical Review', 'Experienced lab technicians conduct comprehensive quality checks.'],
+            ['3. Doctor Sign-off', 'Each report undergoes medical scrutiny & validation by a pathologist.']
+        ];
+        steps.forEach(([title, desc], idx) => {
+            const sx = 48 + idx * 390;
+            fillRoundRect(ctx, sx, 304, 364, 152, 16, THEME.primaryTint);
+            strokeRoundRect(ctx, sx, 304, 364, 152, 16, THEME.primaryBorder, 1.5);
+            ctx.fillStyle = THEME.primary;
+            ctx.font = 'bold 19px Arial, sans-serif';
+            ctx.fillText(title, sx + 22, 344);
+            ctx.fillStyle = THEME.text;
+            ctx.font = '16px Arial, sans-serif';
+            wrapCanvasText(ctx, desc, 320).slice(0, 3).forEach((ln, lIdx) => {
+                ctx.fillText(ln, sx + 22, 378 + lIdx * 24);
+            });
+        });
+
+        // Specimen & Vial Audit Strip
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 22px Arial, sans-serif';
+        ctx.fillText('Specimen & Vial Audit', 48, 512);
+
+        let vy = 534;
+        fillRoundRect(ctx, 48, vy, 1144, 42, 8, THEME.primary);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText('#', 76, sy + 30);
-        ctx.fillText('INVESTIGATION / SPECIMEN', 120, sy + 30);
-        ctx.fillText('VIAL / TUBE TYPE', 560, sy + 30);
-        ctx.fillText('QUANTITY', 860, sy + 30);
-        ctx.fillText('INTEGRITY', 1040, sy + 30);
-        sy += 54;
+        ctx.fillText('TEST / SPECIMEN', 68, vy + 27);
+        ctx.fillText('VIAL / TUBE TYPE', 580, vy + 27);
+        ctx.fillText('QUANTITY', 920, vy + 27);
+        vy += 48;
 
         const sampleRows =
             Array.isArray(reportData.sampleDetails) && reportData.sampleDetails.length > 0
@@ -1145,100 +1609,108 @@ const generateSmartReportPdfBlob = async (reportData) => {
                 : [
                     {
                         nameOfTest: reportData.nameOfTest || allTestNames || 'Blood Specimen',
-                        Vial: reportData.Vial || 'Standard Collection Vial',
+                        Vial: reportData.Vial || 'Standard Vial',
                         sampleQuantity: reportData.sampleQuantity || 'Adequate'
                     }
                 ];
 
-        sampleRows.slice(0, 6).forEach((s, idx) => {
-            fillRoundRect(ctx, 56, sy, 1128, 56, 10, idx % 2 === 0 ? '#ffffff' : THEME.surface);
-            strokeRoundRect(ctx, 56, sy, 1128, 56, 10, THEME.lightBorder, 1);
-
-            ctx.fillStyle = THEME.muted;
-            ctx.font = 'bold 17px Arial, sans-serif';
-            ctx.fillText(String(idx + 1), 76, sy + 34);
-
-            ctx.fillStyle = THEME.dark;
-            ctx.fillText(String(s.nameOfTest || 'Sample').slice(0, 34), 120, sy + 34);
-
+        sampleRows.slice(0, 4).forEach((s, idx) => {
+            fillRoundRect(ctx, 48, vy, 1144, 46, 8, idx % 2 === 0 ? '#ffffff' : THEME.surface);
+            strokeRoundRect(ctx, 48, vy, 1144, 46, 8, THEME.lightBorder, 1);
+            ctx.fillStyle = THEME.black;
+            ctx.font = 'bold 16px Arial, sans-serif';
+            ctx.fillText(String(s.nameOfTest || 'Sample').slice(0, 42), 68, vy + 29);
             ctx.fillStyle = THEME.primary;
-            ctx.fillText(String(s.Vial || '---').slice(0, 24), 560, sy + 34);
-
+            ctx.fillText(String(s.Vial || '---').slice(0, 28), 580, vy + 29);
             ctx.fillStyle = THEME.text;
-            ctx.fillText(String(s.sampleQuantity || '---'), 860, sy + 34);
-
-            fillRoundRect(ctx, 1032, sy + 14, 130, 28, 8, THEME.normalBg);
-            ctx.fillStyle = THEME.normalGreen;
-            ctx.font = 'bold 14px Arial, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('VERIFIED', 1097, sy + 33);
-            ctx.textAlign = 'left';
-
-            sy += 62;
+            ctx.fillText(String(s.sampleQuantity || '---'), 920, vy + 29);
+            vy += 52;
         });
 
-        const advY = Math.max(sy + 36, 560);
-        fillRoundRect(ctx, 56, advY, 1128, 420, 20, THEME.surface);
-        strokeRoundRect(ctx, 56, advY, 1128, 420, 20, THEME.border, 1.5);
-
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 20px Arial, sans-serif';
-        ctx.fillText('LABORATORY QUALITY ASSURANCE & CLINICAL ADVISORY', 88, advY + 48);
-
-        const advisories = [
-            '1. Clinical Correlation: All laboratory findings must be interpreted in conjunction with the patient’s clinical history, physical examination, and other diagnostic investigations by a qualified physician.',
-            '2. Reference Intervals: Biological reference intervals are established based on instrument methodology, reagent lot calibration, and patient age/gender demographics.',
-            '3. Analytical Integrity: Specimens are barcoded at collection and verified for volume adequacy, hemolysis/lipemia absence, and cold-chain stability prior to analysis.',
-            '4. Flagged Readings: Values highlighted in red (Low / High) indicate measurements outside standard reference intervals and warrant medical follow-up.',
-            '5. Repeat Testing: Unexpected results inconsistent with clinical presentation may be confirmed upon physician request using a fresh specimen.'
-        ];
-
-        let ay = advY + 92;
-        ctx.fillStyle = THEME.text;
-        ctx.font = '18px Arial, sans-serif';
-        advisories.forEach((item) => {
-            const lines = wrapCanvasText(ctx, item, 1052);
-            lines.forEach((ln) => {
-                ctx.fillText(ln, 88, ay);
-                ay += 28;
-            });
-            ay += 12;
-        });
-
-        const careY = advY + 454;
-        fillRoundRect(ctx, 56, careY, 1128, 196, 20, THEME.primaryTint);
-        strokeRoundRect(ctx, 56, careY, 1128, 196, 20, THEME.primaryBorder, 1.5);
-
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 20px Arial, sans-serif';
-        ctx.fillText('DIABETESWALA DIAGNOSTICS — PATIENT FOLLOW-UP & SUPPORT', 88, careY + 46);
-
-        ctx.fillStyle = THEME.text;
-        ctx.font = '18px Arial, sans-serif';
-        const followLines = wrapCanvasText(
-            ctx,
-            `Share this verified report with your referring doctor at ${labName} or consult a Diabeteswala specialist for personalized treatment planning, dietary guidance, and periodic preventive monitoring.`,
-            1052
-        );
-        followLines.forEach((ln, idx) => {
-            ctx.fillText(ln, 88, careY + 86 + idx * 30);
-        });
-
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 17px Arial, sans-serif';
-        ctx.fillText(
-            `Booking Reference: #${bookingId}  •  Accreditation: ${reportData.nablNumber || 'NABL Standard'}`,
-            88,
-            careY + 166
-        );
-
-        ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 22px Arial, sans-serif';
+        // 6 Quality Pillars Grid
+        const qStartY = Math.max(vy + 34, 790);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 24px Arial, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('*** END OF DIAGNOSTIC REPORT ***', 620, 1590);
+        ctx.fillText('Accurate Testing, Assured Quality: Diagnostics Precision', 620, qStartY);
         ctx.textAlign = 'left';
 
-        drawClinicalFooterBar(ctx, labName, totalPages, totalPages);
+        const pillars = [
+            ['Stringent quality control', 'Measures meeting international norms & NABL guidelines'],
+            ['Cutting-edge technology', 'Calibrated & well-maintained automated analyzers'],
+            ['Experienced lab staff', 'Qualified pathologists & certified technicians'],
+            ['Verified test procedures', 'Standardized protocols following CLSI guidelines'],
+            ['External assessments', 'Regular third-party proficiency assessments'],
+            ['Trained phlebotomists', 'Safe, hygienic sample collection & handling']
+        ];
+        pillars.forEach(([pt, pd], idx) => {
+            const col = idx % 3;
+            const row = Math.floor(idx / 3);
+            const px = 48 + col * 390;
+            const py = qStartY + 28 + row * 116;
+            fillRoundRect(ctx, px, py, 364, 98, 12, THEME.surface);
+            strokeRoundRect(ctx, px, py, 364, 98, 12, THEME.lightBorder, 1.2);
+            ctx.fillStyle = THEME.primary;
+            ctx.font = 'bold 17px Arial, sans-serif';
+            ctx.fillText(pt, px + 18, py + 32);
+            ctx.fillStyle = THEME.text;
+            ctx.font = '14px Arial, sans-serif';
+            wrapCanvasText(ctx, pd, 328).slice(0, 2).forEach((ln, lIdx) => {
+                ctx.fillText(ln, px + 18, py + 60 + lIdx * 20);
+            });
+        });
+
+        // End of Report + Official Disclaimer Box (Tata 1mg Page 35 style)
+        const endY = qStartY + 286;
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 22px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('*** End Of Report ***', 620, endY);
+        ctx.textAlign = 'left';
+
+        const discY = endY + 22;
+        ctx.strokeStyle = THEME.black;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(48, discY, 1144, 240);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText('Disclaimer:', 64, discY + 28);
+
+        const disclaimers = [
+            `1. The reported results are for diagnostic review and must be clinically correlated by your physician. Contact: ${BRAND.supportEmail}.`,
+            '2. Tests are performed on the specimen identified to the patient named; verification was confirmed at sample collection.',
+            '3. Results apply to the given specimen only and may vary slightly across laboratories due to biological & methodological variation.',
+            '4. Patient details with notifiable findings may be communicated to regulatory health authorities as required by law.',
+            '5. Samples may be used for internal quality control & verification within the testing scope of the laboratory.',
+            '6. This report is intended for medical diagnosis and follow-up care only, not for medico-legal proceedings.'
+        ];
+        ctx.font = '14px Arial, sans-serif';
+        ctx.fillStyle = THEME.text;
+        let dLineY = discY + 54;
+        disclaimers.forEach((d) => {
+            wrapCanvasText(ctx, d, 1112).forEach((ln) => {
+                ctx.fillText(ln, 64, dLineY);
+                dLineY += 22;
+            });
+            dLineY += 4;
+        });
+
+        // Care Contact Footer
+        fillRoundRect(ctx, 48, 1528, 1144, 96, 16, THEME.primary);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px Arial, sans-serif';
+        ctx.fillText(`Have concerns regarding the report? Visit ${BRAND.website}`, 80, 1572);
+        ctx.fillStyle = '#e0e7ff';
+        ctx.font = '16px Arial, sans-serif';
+        ctx.fillText(`Email: ${BRAND.supportEmail}  •  Lab: ${labName}`, 80, 1602);
+        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 1084, 1536, 80);
+
+        ctx.fillStyle = THEME.muted;
+        ctx.font = 'bold 15px Arial, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`Page ${totalPages} of ${totalPages}`, 1192, 1712);
+        ctx.textAlign = 'left';
+
         pageCanvases.push(canvas);
     }
 
@@ -1377,7 +1849,7 @@ const buildLocalReportDataFromReferral = ({
         labName:
             referralData?.labId?.labName ||
             referralData?.labName ||
-            'Diabeteswala Clinic Lab',
+            `${BRAND.name} Clinic Lab`,
         labAddress: referralData?.labId?.address || referralData?.clinicAddress || '',
         labProfileImage: referralData?.labId?.profileImage || null,
         nablNumber: referralData?.labId?.nablNumber || 'NABL-CERTIFIED',
@@ -1899,7 +2371,7 @@ export default function GenerateReport({
                 }
             } else {
                 setShowPdfPreviewPane(true);
-                toast.success(`${pageCount}-page Diabeteswala Smart Report PDF ready!`);
+                toast.success(`${pageCount}-page ${BRAND.name} Smart Report PDF ready!`);
             }
         } catch (err) {
             console.error('Compile/Upload PDF error:', err);
@@ -1982,7 +2454,7 @@ export default function GenerateReport({
                         </div>
                         <div>
                             <h3 className="text-base font-black text-slate-900">
-                                Diabeteswala Smart Report 3.0 — LIMS Builder
+                                {BRAND.name} Smart Report 3.0 — LIMS Builder
                             </h3>
                             <p className="text-[11px] text-slate-500">
                                 Order: <strong className="text-slate-700">{orderId}</strong> • Detected Gender:{' '}
@@ -2061,7 +2533,7 @@ export default function GenerateReport({
                                     </button>
                                     <span className="text-xs font-black text-[#3d3f96]">
                                         Health Score: {reportSummaryData?.healthScore ?? 100}/100 •{' '}
-                                        {compiledPageCount}-Page Diabeteswala Report
+                                        {compiledPageCount}-Page {BRAND.name} Report
                                     </span>
                                 </div>
 
@@ -2207,7 +2679,7 @@ export default function GenerateReport({
                                         </div>
                                         <div>
                                             <div className="text-xs font-black text-[#3d3f96]">
-                                                Diabeteswala Smart Report Compiled ({compiledPageCount}{' '}
+                                                {BRAND.name} Smart Report Compiled ({compiledPageCount}{' '}
                                                 {compiledPageCount === 1 ? 'Page' : 'Pages'} Ready)
                                             </div>
                                             <div className="text-[11px] text-slate-600">
@@ -2216,7 +2688,7 @@ export default function GenerateReport({
                                                     (reportSummaryData.keyParametersSummary || []).filter((k) => k.isAbnormal)
                                                         .length
                                                 }{' '}
-                                                flagged ATTENTION
+                                                flagged Concern
                                             </div>
                                         </div>
                                     </div>
@@ -2349,8 +2821,8 @@ export default function GenerateReport({
                                                                                     handleParamChange(gIdx, pIdx, 'value', e.target.value)
                                                                                 }
                                                                                 className={`w-full px-2 py-1.5 rounded-lg border text-xs font-black focus:outline-none ${abnormal
-                                                                                        ? 'border-rose-400 bg-rose-50 text-rose-700'
-                                                                                        : 'border-slate-200 bg-white text-slate-900 focus:border-[#3d3f96]'
+                                                                                    ? 'border-rose-400 bg-rose-50 text-rose-700'
+                                                                                    : 'border-slate-200 bg-white text-slate-900 focus:border-[#3d3f96]'
                                                                                     }`}
                                                                             />
                                                                             {abnormal && (
