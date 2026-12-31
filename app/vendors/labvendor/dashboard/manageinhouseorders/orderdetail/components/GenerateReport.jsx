@@ -244,227 +244,227 @@ const drawCoverContourWaves = (ctx) => {
 // Network / Constellation Human Body Silhouette (Healthians Page 2 center graphic in indigo)
 // Realistic front-view male figure (medical illustration style) for Page 2
 const drawHumanBodyEcosystem = (ctx, cx, topY, height) => {
-  const s = height / 1000;
+    const s = height / 1000;
 
-  // Right half of the body (x = distance from centre line), head to crotch.
-  // Each row is one bezier curve: [c1x, c1y, c2x, c2y, x, y]
-  const half = [
-    [26, 8, 43, 30, 43, 62], [43, 72, 42, 78, 41, 83],
-    [50, 78, 51, 100, 41, 112], [39, 116, 37, 115, 36, 116],
-    [33, 132, 27, 142, 24, 148], [24, 158, 25, 166, 27, 172],
-    [40, 188, 66, 192, 88, 201], [118, 208, 132, 232, 132, 262],
-    [134, 290, 140, 316, 141, 342], [142, 362, 143, 372, 145, 386],
-    [156, 420, 160, 452, 157, 492], [158, 504, 160, 510, 161, 518],
-    [170, 530, 178, 552, 180, 566], [184, 580, 176, 582, 171, 566],
-    [171, 580, 172, 598, 167, 606], [163, 610, 162, 600, 161, 592],
-    [161, 606, 157, 618, 152, 615], [149, 612, 150, 600, 150, 592],
-    [148, 606, 143, 612, 140, 607], [138, 600, 141, 586, 140, 578],
-    [134, 596, 128, 592, 130, 580], [130, 556, 132, 536, 136, 520],
-    [135, 512, 134, 508, 134, 500], [124, 462, 114, 430, 115, 392],
-    [110, 372, 106, 362, 104, 346], [99, 322, 92, 300, 86, 280],
-    [84, 320, 68, 360, 65, 410], [64, 438, 74, 462, 80, 490],
-    [90, 540, 84, 620, 66, 700], [62, 720, 60, 732, 62, 748],
-    [74, 790, 70, 830, 52, 890], [46, 912, 43, 926, 44, 942],
-    [50, 958, 68, 972, 66, 983], [62, 996, 34, 996, 20, 988],
-    [14, 980, 20, 962, 20, 944], [20, 900, 8, 850, 12, 800],
-    [14, 782, 18, 772, 18, 752], [18, 736, 15, 724, 14, 708],
-    [8, 640, 3, 570, 0, 522]
-  ];
+    // Right half of the body (x = distance from centre line), head to crotch.
+    // Each row is one bezier curve: [c1x, c1y, c2x, c2y, x, y]
+    const half = [
+        [26, 8, 43, 30, 43, 62], [43, 72, 42, 78, 41, 83],
+        [50, 78, 51, 100, 41, 112], [39, 116, 37, 115, 36, 116],
+        [33, 132, 27, 142, 24, 148], [24, 158, 25, 166, 27, 172],
+        [40, 188, 66, 192, 88, 201], [118, 208, 132, 232, 132, 262],
+        [134, 290, 140, 316, 141, 342], [142, 362, 143, 372, 145, 386],
+        [156, 420, 160, 452, 157, 492], [158, 504, 160, 510, 161, 518],
+        [170, 530, 178, 552, 180, 566], [184, 580, 176, 582, 171, 566],
+        [171, 580, 172, 598, 167, 606], [163, 610, 162, 600, 161, 592],
+        [161, 606, 157, 618, 152, 615], [149, 612, 150, 600, 150, 592],
+        [148, 606, 143, 612, 140, 607], [138, 600, 141, 586, 140, 578],
+        [134, 596, 128, 592, 130, 580], [130, 556, 132, 536, 136, 520],
+        [135, 512, 134, 508, 134, 500], [124, 462, 114, 430, 115, 392],
+        [110, 372, 106, 362, 104, 346], [99, 322, 92, 300, 86, 280],
+        [84, 320, 68, 360, 65, 410], [64, 438, 74, 462, 80, 490],
+        [90, 540, 84, 620, 66, 700], [62, 720, 60, 732, 62, 748],
+        [74, 790, 70, 830, 52, 890], [46, 912, 43, 926, 44, 942],
+        [50, 958, 68, 972, 66, 983], [62, 996, 34, 996, 20, 988],
+        [14, 980, 20, 962, 20, 944], [20, 900, 8, 850, 12, 800],
+        [14, 782, 18, 772, 18, 752], [18, 736, 15, 724, 14, 708],
+        [8, 640, 3, 570, 0, 522]
+    ];
 
-  const X = (x) => cx + x * s;
-  const Y = (y) => topY + y * s;
+    const X = (x) => cx + x * s;
+    const Y = (y) => topY + y * s;
 
-  const traceBody = () => {
-    ctx.beginPath();
-    ctx.moveTo(X(0), Y(8));
-    half.forEach(([a, b, c, d, x, y]) =>
-      ctx.bezierCurveTo(X(a), Y(b), X(c), Y(d), X(x), Y(y))
-    );
-    // Mirror back up the left side
-    for (let i = half.length - 1; i >= 0; i--) {
-      const [a, b, c, d] = half[i];
-      const [px, py] = i > 0 ? half[i - 1].slice(4) : [0, 8];
-      ctx.bezierCurveTo(X(-c), Y(d), X(-a), Y(b), X(-px), Y(py));
-    }
-    ctx.closePath();
-  };
+    const traceBody = () => {
+        ctx.beginPath();
+        ctx.moveTo(X(0), Y(8));
+        half.forEach(([a, b, c, d, x, y]) =>
+            ctx.bezierCurveTo(X(a), Y(b), X(c), Y(d), X(x), Y(y))
+        );
+        // Mirror back up the left side
+        for (let i = half.length - 1; i >= 0; i--) {
+            const [a, b, c, d] = half[i];
+            const [px, py] = i > 0 ? half[i - 1].slice(4) : [0, 8];
+            ctx.bezierCurveTo(X(-c), Y(d), X(-a), Y(b), X(-px), Y(py));
+        }
+        ctx.closePath();
+    };
 
-  // Soft radial light or shadow, used to build muscle volume
-  const blob = (x, y, rx, ry, rgb, alpha, angle = 0) => {
+    // Soft radial light or shadow, used to build muscle volume
+    const blob = (x, y, rx, ry, rgb, alpha, angle = 0) => {
+        ctx.save();
+        ctx.translate(X(x), Y(y));
+        ctx.rotate(angle);
+        ctx.scale(rx * s, ry * s);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    };
+    const pair = (x, y, rx, ry, rgb, alpha, angle = 0) => {
+        blob(x, y, rx, ry, rgb, alpha, angle);
+        blob(-x, y, rx, ry, rgb, alpha, -angle);
+    };
+    // Mirrored anatomical contour line
+    const line = (x1, y1, qx, qy, x2, y2, alpha = 0.28, width = 1.8) => {
+        ctx.strokeStyle = `rgba(41, 43, 109, ${alpha})`;
+        ctx.lineWidth = width * s;
+        [1, -1].forEach((m) => {
+            ctx.beginPath();
+            ctx.moveTo(X(m * x1), Y(y1));
+            ctx.quadraticCurveTo(X(m * qx), Y(qy), X(m * x2), Y(y2));
+            ctx.stroke();
+        });
+    };
+
     ctx.save();
-    ctx.translate(X(x), Y(y));
-    ctx.rotate(angle);
-    ctx.scale(rx * s, ry * s);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
-    g.addColorStop(1, `rgba(${rgb}, 0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.lineCap = 'round';
+
+    // Ground shadow and halo
+    blob(0, 992, 130, 14, '41, 43, 109', 0.28);
+    blob(0, 420, 215, 500, '129, 140, 248', 0.13);
+
+    // Base body with cylindrical side-to-side shading
+    const base = ctx.createLinearGradient(X(-180), 0, X(180), 0);
+    base.addColorStop(0, '#8489cc');
+    base.addColorStop(0.3, '#a9aee3');
+    base.addColorStop(0.47, '#d3d7f6');
+    base.addColorStop(0.7, '#a3a8df');
+    base.addColorStop(1, '#777cc0');
+    traceBody();
+    ctx.fillStyle = base;
     ctx.fill();
+
+    ctx.save();
+    traceBody();
+    ctx.clip();
+
+    const L = '255, 255, 255';
+    const D = '41, 43, 109';
+
+    // Head and face
+    blob(-8, 48, 34, 44, L, 0.55);
+    blob(0, 140, 34, 24, D, 0.42);
+    pair(17, 72, 13, 8, D, 0.3);
+    pair(29, 100, 12, 24, D, 0.2);
+    blob(0, 86, 7, 18, L, 0.55);
+    blob(0, 120, 16, 8, L, 0.4);
+
+    // Neck, shoulders, chest
+    pair(20, 165, 8, 30, D, 0.25, -0.35);
+    pair(104, 234, 32, 40, L, 0.55, 0.3);
+    pair(45, 248, 45, 34, L, 0.55, -0.12);
+    pair(48, 288, 46, 13, D, 0.3);
+    blob(0, 255, 8, 55, D, 0.22);
+
+    // Abdomen and waist
+    [330, 366, 402].forEach((y) => pair(18, y, 18, 18, L, 0.42));
+    blob(0, 385, 5, 90, D, 0.25);
+    pair(52, 380, 17, 70, D, 0.22);
+    pair(46, 462, 14, 50, D, 0.2, 0.65);
+    blob(0, 522, 30, 45, D, 0.28);
+
+    // Arms and hands
+    pair(114, 318, 17, 52, L, 0.45, -0.18);
+    pair(139, 384, 20, 14, D, 0.22);
+    pair(137, 436, 17, 55, L, 0.45, -0.2);
+    pair(152, 552, 17, 28, L, 0.35, -0.3);
+    pair(94, 292, 10, 55, D, 0.3, -0.2);
+
+    // Legs and feet
+    pair(48, 610, 28, 108, L, 0.48, 0.1);
+    pair(12, 610, 12, 100, D, 0.25, 0.08);
+    pair(40, 735, 21, 24, L, 0.45);
+    pair(40, 765, 28, 12, D, 0.2);
+    pair(48, 822, 19, 66, L, 0.45, 0.14);
+    pair(26, 845, 8, 80, D, 0.2);
+    pair(33, 925, 9, 35, L, 0.4, 0.1);
+    pair(40, 975, 25, 13, L, 0.4);
+
     ctx.restore();
-  };
-  const pair = (x, y, rx, ry, rgb, alpha, angle = 0) => {
-    blob(x, y, rx, ry, rgb, alpha, angle);
-    blob(-x, y, rx, ry, rgb, alpha, -angle);
-  };
-  // Mirrored anatomical contour line
-  const line = (x1, y1, qx, qy, x2, y2, alpha = 0.28, width = 1.8) => {
-    ctx.strokeStyle = `rgba(41, 43, 109, ${alpha})`;
-    ctx.lineWidth = width * s;
-    [1, -1].forEach((m) => {
-      ctx.beginPath();
-      ctx.moveTo(X(m * x1), Y(y1));
-      ctx.quadraticCurveTo(X(m * qx), Y(qy), X(m * x2), Y(y2));
-      ctx.stroke();
+
+    // Hair
+    ctx.fillStyle = '#34367f';
+    ctx.beginPath();
+    ctx.moveTo(X(-42), Y(72));
+    ctx.bezierCurveTo(X(-52), Y(14), X(-22), Y(-4), X(4), Y(0));
+    ctx.bezierCurveTo(X(38), Y(2), X(52), Y(28), X(42), Y(72));
+    ctx.bezierCurveTo(X(38), Y(48), X(34), Y(38), X(24), Y(31));
+    ctx.bezierCurveTo(X(4), Y(40), X(-20), Y(38), X(-30), Y(33));
+    ctx.bezierCurveTo(X(-37), Y(44), X(-40), Y(56), X(-42), Y(72));
+    ctx.fill();
+    blob(-6, 14, 28, 10, L, 0.22, -0.1);
+
+    // Face: brows, eyes, nose, mouth, ears
+    line(7, 63, 17, 58, 29, 63, 0.75, 3.2);
+    line(10, 72, 17, 68, 25, 72, 0.7, 1.6);
+    ctx.fillStyle = '#292b6d';
+    [-17, 17].forEach((x) => {
+        ctx.beginPath();
+        ctx.arc(X(x), Y(72), 2.8 * s, 0, Math.PI * 2);
+        ctx.fill();
     });
-  };
+    line(3, 70, 4, 82, 7, 91, 0.3, 1.4);
+    line(0, 96, 5, 96, 8, 92, 0.45, 1.6);
+    line(0, 108, 7, 105, 15, 108, 0.6, 2);
+    line(0, 115, 6, 116, 10, 112, 0.3, 1.6);
+    line(43, 86, 47, 94, 42, 106, 0.35, 1.4);
 
-  ctx.save();
-  ctx.lineCap = 'round';
+    // Muscle definition
+    line(10, 152, 16, 182, 5, 204, 0.22);
+    line(7, 208, 45, 196, 96, 210);
+    line(5, 285, 52, 306, 86, 268, 0.34, 2);
+    line(84, 214, 88, 252, 106, 284);
+    line(2, 234, 1, 262, 2, 290);
+    line(0, 302, 0, 370, 0, 424, 0.22);
+    [326, 358, 392].forEach((y) => line(4, y, 18, y - 6, 34, y + 2, 0.2));
+    line(36, 310, 42, 380, 28, 464, 0.2);
+    line(68, 428, 44, 478, 10, 512, 0.24);
+    line(22, 724, 40, 708, 56, 726, 0.22);
+    line(24, 752, 40, 766, 56, 750, 0.22);
+    line(70, 540, 58, 640, 34, 708, 0.14);
+    line(146, 594, 147, 582, 148, 572, 0.3, 1.2);
+    line(157, 590, 157, 578, 156, 568, 0.3, 1.2);
+    ctx.fillStyle = 'rgba(41, 43, 109, 0.45)';
+    [[0, 432, 3.2], [-48, 270, 3], [48, 270, 3]].forEach(([x, y, r]) => {
+        ctx.beginPath();
+        ctx.arc(X(x), Y(y), r * s, 0, Math.PI * 2);
+        ctx.fill();
+    });
 
-  // Ground shadow and halo
-  blob(0, 992, 130, 14, '41, 43, 109', 0.28);
-  blob(0, 420, 215, 500, '129, 140, 248', 0.13);
+    // Crisp outline
+    traceBody();
+    ctx.strokeStyle = 'rgba(61, 63, 150, 0.7)';
+    ctx.lineWidth = 1.6 * s;
+    ctx.stroke();
 
-  // Base body with cylindrical side-to-side shading
-  const base = ctx.createLinearGradient(X(-180), 0, X(180), 0);
-  base.addColorStop(0, '#8489cc');
-  base.addColorStop(0.3, '#a9aee3');
-  base.addColorStop(0.47, '#d3d7f6');
-  base.addColorStop(0.7, '#a3a8df');
-  base.addColorStop(1, '#777cc0');
-  traceBody();
-  ctx.fillStyle = base;
-  ctx.fill();
-
-  ctx.save();
-  traceBody();
-  ctx.clip();
-
-  const L = '255, 255, 255';
-  const D = '41, 43, 109';
-
-  // Head and face
-  blob(-8, 48, 34, 44, L, 0.55);
-  blob(0, 140, 34, 24, D, 0.42);
-  pair(17, 72, 13, 8, D, 0.3);
-  pair(29, 100, 12, 24, D, 0.2);
-  blob(0, 86, 7, 18, L, 0.55);
-  blob(0, 120, 16, 8, L, 0.4);
-
-  // Neck, shoulders, chest
-  pair(20, 165, 8, 30, D, 0.25, -0.35);
-  pair(104, 234, 32, 40, L, 0.55, 0.3);
-  pair(45, 248, 45, 34, L, 0.55, -0.12);
-  pair(48, 288, 46, 13, D, 0.3);
-  blob(0, 255, 8, 55, D, 0.22);
-
-  // Abdomen and waist
-  [330, 366, 402].forEach((y) => pair(18, y, 18, 18, L, 0.42));
-  blob(0, 385, 5, 90, D, 0.25);
-  pair(52, 380, 17, 70, D, 0.22);
-  pair(46, 462, 14, 50, D, 0.2, 0.65);
-  blob(0, 522, 30, 45, D, 0.28);
-
-  // Arms and hands
-  pair(114, 318, 17, 52, L, 0.45, -0.18);
-  pair(139, 384, 20, 14, D, 0.22);
-  pair(137, 436, 17, 55, L, 0.45, -0.2);
-  pair(152, 552, 17, 28, L, 0.35, -0.3);
-  pair(94, 292, 10, 55, D, 0.3, -0.2);
-
-  // Legs and feet
-  pair(48, 610, 28, 108, L, 0.48, 0.1);
-  pair(12, 610, 12, 100, D, 0.25, 0.08);
-  pair(40, 735, 21, 24, L, 0.45);
-  pair(40, 765, 28, 12, D, 0.2);
-  pair(48, 822, 19, 66, L, 0.45, 0.14);
-  pair(26, 845, 8, 80, D, 0.2);
-  pair(33, 925, 9, 35, L, 0.4, 0.1);
-  pair(40, 975, 25, 13, L, 0.4);
-
-  ctx.restore();
-
-  // Hair
-  ctx.fillStyle = '#34367f';
-  ctx.beginPath();
-  ctx.moveTo(X(-42), Y(72));
-  ctx.bezierCurveTo(X(-52), Y(14), X(-22), Y(-4), X(4), Y(0));
-  ctx.bezierCurveTo(X(38), Y(2), X(52), Y(28), X(42), Y(72));
-  ctx.bezierCurveTo(X(38), Y(48), X(34), Y(38), X(24), Y(31));
-  ctx.bezierCurveTo(X(4), Y(40), X(-20), Y(38), X(-30), Y(33));
-  ctx.bezierCurveTo(X(-37), Y(44), X(-40), Y(56), X(-42), Y(72));
-  ctx.fill();
-  blob(-6, 14, 28, 10, L, 0.22, -0.1);
-
-  // Face: brows, eyes, nose, mouth, ears
-  line(7, 63, 17, 58, 29, 63, 0.75, 3.2);
-  line(10, 72, 17, 68, 25, 72, 0.7, 1.6);
-  ctx.fillStyle = '#292b6d';
-  [-17, 17].forEach((x) => {
+    // Fitted shorts for a clean clinical look
+    ctx.save();
+    traceBody();
+    ctx.clip();
+    const cloth = ctx.createLinearGradient(X(-90), 0, X(90), 0);
+    cloth.addColorStop(0, '#292b6d');
+    cloth.addColorStop(0.45, '#5b5fc7');
+    cloth.addColorStop(1, '#292b6d');
+    ctx.fillStyle = cloth;
     ctx.beginPath();
-    ctx.arc(X(x), Y(72), 2.8 * s, 0, Math.PI * 2);
+    // Stays inside the waist so the hands and arms are not painted over
+    ctx.moveTo(X(-100), Y(462));
+    ctx.quadraticCurveTo(X(0), Y(480), X(100), Y(462));
+    ctx.lineTo(X(100), Y(604));
+    ctx.quadraticCurveTo(X(46), Y(622), X(8), Y(606));
+    ctx.lineTo(X(0), Y(566));
+    ctx.lineTo(X(-8), Y(606));
+    ctx.quadraticCurveTo(X(-46), Y(622), X(-100), Y(604));
+    ctx.closePath();
     ctx.fill();
-  });
-  line(3, 70, 4, 82, 7, 91, 0.3, 1.4);
-  line(0, 96, 5, 96, 8, 92, 0.45, 1.6);
-  line(0, 108, 7, 105, 15, 108, 0.6, 2);
-  line(0, 115, 6, 116, 10, 112, 0.3, 1.6);
-  line(43, 86, 47, 94, 42, 106, 0.35, 1.4);
+    line(2, 486, 40, 484, 90, 470, 0.6, 2);
+    ctx.restore();
 
-  // Muscle definition
-  line(10, 152, 16, 182, 5, 204, 0.22);
-  line(7, 208, 45, 196, 96, 210);
-  line(5, 285, 52, 306, 86, 268, 0.34, 2);
-  line(84, 214, 88, 252, 106, 284);
-  line(2, 234, 1, 262, 2, 290);
-  line(0, 302, 0, 370, 0, 424, 0.22);
-  [326, 358, 392].forEach((y) => line(4, y, 18, y - 6, 34, y + 2, 0.2));
-  line(36, 310, 42, 380, 28, 464, 0.2);
-  line(68, 428, 44, 478, 10, 512, 0.24);
-  line(22, 724, 40, 708, 56, 726, 0.22);
-  line(24, 752, 40, 766, 56, 750, 0.22);
-  line(70, 540, 58, 640, 34, 708, 0.14);
-  line(146, 594, 147, 582, 148, 572, 0.3, 1.2);
-  line(157, 590, 157, 578, 156, 568, 0.3, 1.2);
-  ctx.fillStyle = 'rgba(41, 43, 109, 0.45)';
-  [[0, 432, 3.2], [-48, 270, 3], [48, 270, 3]].forEach(([x, y, r]) => {
-    ctx.beginPath();
-    ctx.arc(X(x), Y(y), r * s, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  // Crisp outline
-  traceBody();
-  ctx.strokeStyle = 'rgba(61, 63, 150, 0.7)';
-  ctx.lineWidth = 1.6 * s;
-  ctx.stroke();
-
-  // Fitted shorts for a clean clinical look
-  ctx.save();
-  traceBody();
-  ctx.clip();
-  const cloth = ctx.createLinearGradient(X(-90), 0, X(90), 0);
-  cloth.addColorStop(0, '#292b6d');
-  cloth.addColorStop(0.45, '#5b5fc7');
-  cloth.addColorStop(1, '#292b6d');
-  ctx.fillStyle = cloth;
-  ctx.beginPath();
-  // Stays inside the waist so the hands and arms are not painted over
-  ctx.moveTo(X(-100), Y(462));
-  ctx.quadraticCurveTo(X(0), Y(480), X(100), Y(462));
-  ctx.lineTo(X(100), Y(604));
-  ctx.quadraticCurveTo(X(46), Y(622), X(8), Y(606));
-  ctx.lineTo(X(0), Y(566));
-  ctx.lineTo(X(-8), Y(606));
-  ctx.quadraticCurveTo(X(-46), Y(622), X(-100), Y(604));
-  ctx.closePath();
-  ctx.fill();
-  line(2, 486, 40, 484, 90, 470, 0.6, 2);
-  ctx.restore();
-
-  ctx.restore();
+    ctx.restore();
 };
 
 // Vital Parameter Icon Badge for Page 2
