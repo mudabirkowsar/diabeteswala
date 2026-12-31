@@ -7,6 +7,7 @@ import CgmOutcomesAndFaq from './components/CgmOutcomesAndFaq'
 import HbA1cCalculator from './components/HbA1cCalculator'
 import EducatorAndCoachRoles from './components/EducatorAndCoachRoles'
 import BecomeDiabetesCoach from './components/BecomeDiabetesCoach'
+import DiabetesCoachBanners from './components/DiabetesCoachBanners'
 
 function page() {
     return (
@@ -14,6 +15,7 @@ function page() {
             <Hero />
             <CoachShowcase />
             <EducatorAndCoachRoles />
+            <DiabetesCoachBanners />
             <CGMShowcase />
             <CgmSpikeExplorer />
             <HbA1cCalculator />
