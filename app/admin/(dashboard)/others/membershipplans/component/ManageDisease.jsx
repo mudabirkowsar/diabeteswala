@@ -16,7 +16,7 @@ import {
     ChevronRight
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import AdminAPI from '../../../../services/AdminAPI';
+import AdminAPI from '../../../../../services/AdminAPI';
 
 const ITEMS_PER_PAGE = 8;
 
