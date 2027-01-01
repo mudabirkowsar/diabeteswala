@@ -605,8 +605,8 @@ export default function CreatePlan({
                                                     type="button"
                                                     onClick={() => handleToggleDiseaseId(disease._id)}
                                                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${selected
-                                                            ? 'bg-[#3d3f96] text-white border-[#3d3f96]'
-                                                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                                        ? 'bg-[#3d3f96] text-white border-[#3d3f96]'
+                                                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                                                         }`}
                                                 >
                                                     {selected && <Check size={12} />}
@@ -680,8 +680,8 @@ export default function CreatePlan({
                                 type="button"
                                 onClick={() => setBenefitMode('free')}
                                 className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-black transition-all cursor-pointer ${benefitMode === 'free'
-                                        ? 'bg-[#3d3f96] text-white shadow-sm'
-                                        : 'text-slate-500 hover:bg-slate-50'
+                                    ? 'bg-[#3d3f96] text-white shadow-sm'
+                                    : 'text-slate-500 hover:bg-slate-50'
                                     }`}
                             >
                                 <Gift size={14} />
@@ -692,8 +692,8 @@ export default function CreatePlan({
                                 type="button"
                                 onClick={() => setBenefitMode('percentage')}
                                 className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-black transition-all cursor-pointer ${benefitMode === 'percentage'
-                                        ? 'bg-[#3d3f96] text-white shadow-sm'
-                                        : 'text-slate-500 hover:bg-slate-50'
+                                    ? 'bg-[#3d3f96] text-white shadow-sm'
+                                    : 'text-slate-500 hover:bg-slate-50'
                                     }`}
                             >
                                 <Percent size={14} />
