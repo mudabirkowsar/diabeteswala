@@ -274,8 +274,8 @@ export default function BecomeCoachPage() {
                                         animate={{ opacity: 1, y: 0 }}
                                         transition={{ duration: 0.35, delay: idx * 0.08 }}
                                         className={`bg-white rounded-3xl p-5 sm:p-6 border transition-all duration-300 shadow-sm hover:shadow-lg ${isSelectedInForm
-                                                ? "border-[#3d3f96] ring-2 ring-indigo-100"
-                                                : "border-slate-200/80"
+                                            ? "border-[#3d3f96] ring-2 ring-indigo-100"
+                                            : "border-slate-200/80"
                                             }`}
                                     >
                                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
@@ -336,8 +336,8 @@ export default function BecomeCoachPage() {
                                                 type="button"
                                                 onClick={() => handleSelectCourse(course.title)}
                                                 className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${isSelectedInForm
-                                                        ? "bg-[#3d3f96] text-white shadow-sm"
-                                                        : "bg-indigo-50 hover:bg-[#3d3f96] text-[#3d3f96] hover:text-white"
+                                                    ? "bg-[#3d3f96] text-white shadow-sm"
+                                                    : "bg-indigo-50 hover:bg-[#3d3f96] text-[#3d3f96] hover:text-white"
                                                     }`}
                                             >
                                                 <span>
