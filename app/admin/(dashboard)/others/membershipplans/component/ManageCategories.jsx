@@ -295,8 +295,8 @@ export default function ManageCategories({ onCategoriesChanged, openCreateSignal
                                                 </button>
                                                 <span
                                                     className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${cat.isActive
-                                                            ? 'bg-emerald-50 text-emerald-700'
-                                                            : 'bg-slate-100 text-slate-400'
+                                                        ? 'bg-emerald-50 text-emerald-700'
+                                                        : 'bg-slate-100 text-slate-400'
                                                         }`}
                                                 >
                                                     {cat.isActive ? 'Active' : 'Inactive'}
