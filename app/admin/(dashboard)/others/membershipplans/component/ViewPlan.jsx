@@ -128,11 +128,10 @@ export default function ViewPlan({
                                 Visibility Status
                             </p>
                             <span
-                                className={`inline-block mt-1 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md border ${
-                                    plan.isActive
+                                className={`inline-block mt-1 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md border ${plan.isActive
                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
                                         : 'bg-slate-50 text-slate-500 border-slate-200'
-                                }`}
+                                    }`}
                             >
                                 {plan.isActive ? 'Active' : 'Inactive'}
                             </span>
@@ -190,11 +189,10 @@ export default function ViewPlan({
                                 <ShieldCheck size={13} className="text-[#3d3f96]" /> Unlimited COD Access
                             </span>
                             <span
-                                className={`font-black px-2 py-0.5 rounded-md ${
-                                    benefits.unlimitedCodAccess
+                                className={`font-black px-2 py-0.5 rounded-md ${benefits.unlimitedCodAccess
                                         ? 'bg-emerald-50 text-emerald-700'
                                         : 'bg-slate-200/70 text-slate-500'
-                                }`}
+                                    }`}
                             >
                                 {benefits.unlimitedCodAccess ? 'Yes' : 'No'}
                             </span>
