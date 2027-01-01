@@ -40,6 +40,40 @@ const UserAPI = {
         return response.data;
     },
 
+
+    // ==========================================
+    // USER SUBSCRIPTION PLANS & PURCHASE
+    // ==========================================
+
+    // 1. Get all active subscription plans (Public - no token required)
+    // params: { categoryId?: '...', diseaseId?: '...', type?: 'Chronic Care' | 'chronic-care' }
+    getUserSubscriptionPlans: async (params = {}) => {
+        const response = await publicApi.get('/user/subscriptions/list', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 2. Initiate subscription purchase (Creates pending record & generates Razorpay order; auto-activates if free)
+    // payload: { planId: '67a200112233445566778899' }
+    buyUserSubscription: async (payload) => {
+        const response = await authApi.post('/user/subscriptions/buy', payload);
+        return response.data;
+    },
+
+    // 3. Verify Razorpay payment signature & activate subscription
+    // payload: { subscriptionId, razorpayOrderId, razorpayPaymentId, razorpaySignature }
+    verifyUserSubscriptionPayment: async (payload) => {
+        const response = await authApi.post('/user/subscriptions/verify-payment', payload);
+        return response.data;
+    },
+
+    // 4. Check user's current active subscription status & remaining benefit quotas
+    getUserActiveSubscriptionStatus: async () => {
+        const response = await authApi.get('/user/subscriptions/my-status');
+        return response.data;
+    },
+
     // ===================================================
     // --- USER PASSWORD STATUS & SETUP APIS ------------
     // ===================================================

@@ -18,6 +18,7 @@ import AmbulancesList from './homePageComponents/commonComponents/AmbulancesList
 import NearbyLabs from './homePageComponents/commonComponents/NearbyLabs'
 import AbulancePromoBanner from './homePageComponents/AmbulancePromoBanner'
 import DiabetesOnWheelsStrip from './homePageComponents/commonComponents/DiabetesOnWheelsStrip'
+import SubscriptionShowcase from './homePageComponents/commonComponents/SubscriptionShowcase'
 
 function page() {
   return (
@@ -29,6 +30,7 @@ function page() {
       <DoctorShowcase />
       {/* <DoctorPromotion /> */}
       <PromoteCGM />
+      <SubscriptionShowcase />
       <AmbulancesList />
       {/* <AbulancePromoBanner /> */}
       <DiabetesOnWheelsStrip />

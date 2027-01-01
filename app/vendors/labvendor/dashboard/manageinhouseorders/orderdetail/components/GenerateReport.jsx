@@ -26,7 +26,8 @@ import { toast } from 'react-hot-toast';
 import LabVendorAPI from '../../../../../../services/LabVendorAPI';
 
 // ==============================================================
-// DIABETESWALA BRANDING & THEME PALETTE (Project Indigo #3d3f96)
+// DIABETESWALA BRANDING & THEME PALETTE
+// Primary: Project Indigo (#3d3f96) | Secondary: Tailwind red-600 (#dc2626)
 // ==============================================================
 const BRAND = {
     name: 'Diabeteswala',
@@ -44,6 +45,13 @@ const THEME = {
     primaryLight: '#eef2ff',
     primaryTint: '#f5f7ff',
     primaryBorder: '#c7d2fe',
+    // Secondary Color (Tailwind red-600 & supporting tints)
+    secondary: '#dc2626',
+    secondaryDark: '#b91c1c',
+    secondaryMid: '#ef4444',
+    secondaryLight: '#fef2f2',
+    secondaryBorder: '#fecaca',
+    // Neutrals & Status
     dark: '#1e293b',
     black: '#0f172a',
     text: '#334155',
@@ -55,8 +63,11 @@ const THEME = {
     noteBorder: '#fde68a',
     normalGreen: '#16a34a',
     normalBg: '#ecfdf5',
-    alertRed: '#EB333C',
-    alertBg: '#fee2e2',
+    normalBorder: '#bbf7d0',
+    warnAmber: '#b45309',
+    warnBg: '#fffbeb',
+    alertRed: '#dc2626',
+    alertBg: '#fef2f2',
     alertText: '#b91c1c'
 };
 
@@ -133,11 +144,37 @@ const fillRoundRect = (ctx, x, y, w, h, r, fillColor) => {
     ctx.fill();
 };
 
+const fillShadowRoundRect = (
+    ctx,
+    x,
+    y,
+    w,
+    h,
+    r,
+    fillColor,
+    shadowColor = 'rgba(15, 23, 42, 0.08)',
+    blur = 18,
+    offsetY = 6
+) => {
+    ctx.save();
+    ctx.shadowColor = shadowColor;
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = offsetY;
+    fillRoundRect(ctx, x, y, w, h, r, fillColor);
+    ctx.restore();
+};
+
 const strokeRoundRect = (ctx, x, y, w, h, r, strokeColor, lineWidth = 1.5) => {
     drawRoundedRectPath(ctx, x, y, w, h, r);
     ctx.strokeStyle = strokeColor;
     ctx.lineWidth = lineWidth;
     ctx.stroke();
+};
+
+const drawDualAccentBar = (ctx, x, y, primaryW = 70, secondaryW = 28, h = 4) => {
+    fillRoundRect(ctx, x, y, primaryW, h, h / 2, THEME.primary);
+    fillRoundRect(ctx, x + primaryW + 6, y, secondaryW, h, h / 2, THEME.secondary);
 };
 
 const wrapCanvasText = (ctx, text, maxWidth) => {
@@ -219,29 +256,31 @@ const drawQrBlock = (ctx, qrImg, seedText, x, y, size) => {
     }
 };
 
-// Subtle background contour waves (inspired by Tata 1mg Cover)
-const drawCoverContourWaves = (ctx) => {
+// Subtle background contour waves for hero depth
+const drawCoverContourWaves = (ctx, strokeColor = 'rgba(255, 255, 255, 0.08)', maxH = 590) => {
     ctx.save();
-    ctx.strokeStyle = '#e0e7ff';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 24; i++) {
+    ctx.beginPath();
+    ctx.rect(0, 0, 1240, maxH);
+    ctx.clip();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 18; i++) {
         ctx.beginPath();
-        const offset = i * 26;
-        ctx.moveTo(640 + offset * 0.45, 0);
+        const offset = i * 24;
+        ctx.moveTo(640 + offset * 0.45, -20);
         ctx.bezierCurveTo(
-            520 + offset * 0.55,
-            460 + offset * 0.3,
-            820 + offset * 0.65,
-            1060 - offset * 0.25,
-            580 + offset * 0.5,
-            1754
+            540 + offset * 0.55,
+            180 + offset * 0.25,
+            880 + offset * 0.55,
+            420 - offset * 0.2,
+            620 + offset * 0.5,
+            maxH + 20
         );
         ctx.stroke();
     }
     ctx.restore();
 };
 
-// Network / Constellation Human Body Silhouette (Healthians Page 2 center graphic in indigo)
 // Realistic front-view male figure (medical illustration style) for Page 2
 const drawHumanBodyEcosystem = (ctx, cx, topY, height) => {
     const s = height / 1000;
@@ -323,9 +362,10 @@ const drawHumanBodyEcosystem = (ctx, cx, topY, height) => {
     ctx.save();
     ctx.lineCap = 'round';
 
-    // Ground shadow and halo
+    // Ground shadow and subtle indigo + red halo
     blob(0, 992, 130, 14, '41, 43, 109', 0.28);
-    blob(0, 420, 215, 500, '129, 140, 248', 0.13);
+    blob(0, 420, 215, 500, '129, 140, 248', 0.14);
+    blob(0, 260, 110, 120, '220, 38, 38', 0.05);
 
     // Base body with cylindrical side-to-side shading
     const base = ctx.createLinearGradient(X(-180), 0, X(180), 0);
@@ -435,9 +475,19 @@ const drawHumanBodyEcosystem = (ctx, cx, topY, height) => {
         ctx.fill();
     });
 
+    // Subtle clinical pulse marker on chest/heart area (secondary red-600)
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+    ctx.beginPath();
+    ctx.arc(X(22), Y(248), 11 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = THEME.secondary;
+    ctx.beginPath();
+    ctx.arc(X(22), Y(248), 4.2 * s, 0, Math.PI * 2);
+    ctx.fill();
+
     // Crisp outline
     traceBody();
-    ctx.strokeStyle = 'rgba(61, 63, 150, 0.7)';
+    ctx.strokeStyle = 'rgba(61, 63, 150, 0.72)';
     ctx.lineWidth = 1.6 * s;
     ctx.stroke();
 
@@ -451,7 +501,6 @@ const drawHumanBodyEcosystem = (ctx, cx, topY, height) => {
     cloth.addColorStop(1, '#292b6d');
     ctx.fillStyle = cloth;
     ctx.beginPath();
-    // Stays inside the waist so the hands and arms are not painted over
     ctx.moveTo(X(-100), Y(462));
     ctx.quadraticCurveTo(X(0), Y(480), X(100), Y(462));
     ctx.lineTo(X(100), Y(604));
@@ -467,23 +516,25 @@ const drawHumanBodyEcosystem = (ctx, cx, topY, height) => {
     ctx.restore();
 };
 
-// Vital Parameter Icon Badge for Page 2
-const drawVitalIconBadge = (ctx, cx, cy, r, iconIdx) => {
+// Vital Parameter Icon Badge (Supports primary Indigo or secondary red-600 mode)
+const drawVitalIconBadge = (ctx, cx, cy, r, iconIdx, useSecondary = false) => {
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = THEME.primaryLight;
+    ctx.fillStyle = useSecondary ? THEME.secondaryLight : THEME.primaryLight;
     ctx.fill();
-    ctx.strokeStyle = THEME.primaryBorder;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = useSecondary ? THEME.secondaryBorder : THEME.primaryBorder;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    ctx.strokeStyle = THEME.primary;
-    ctx.fillStyle = THEME.primary;
+    const fg = useSecondary ? THEME.secondary : THEME.primary;
+    ctx.strokeStyle = fg;
+    ctx.fillStyle = fg;
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
+    const scale = r / 28;
     const type = iconIdx % 6;
     if (type === 0) {
         // Blood droplet
@@ -494,48 +545,48 @@ const drawVitalIconBadge = (ctx, cx, cy, r, iconIdx) => {
         ctx.stroke();
     } else if (type === 1) {
         // Test tube
-        ctx.strokeRect(cx - 6, cy - 14, 12, 26);
+        ctx.strokeRect(cx - 5 * scale, cy - 12 * scale, 10 * scale, 22 * scale);
         ctx.beginPath();
-        ctx.moveTo(cx - 9, cy - 14);
-        ctx.lineTo(cx + 9, cy - 14);
+        ctx.moveTo(cx - 8 * scale, cy - 12 * scale);
+        ctx.lineTo(cx + 8 * scale, cy - 12 * scale);
         ctx.stroke();
     } else if (type === 2) {
         // Pulse / Heartbeat
         ctx.beginPath();
-        ctx.moveTo(cx - 16, cy);
-        ctx.lineTo(cx - 7, cy);
-        ctx.lineTo(cx - 2, cy - 10);
-        ctx.lineTo(cx + 3, cy + 11);
-        ctx.lineTo(cx + 8, cy - 4);
-        ctx.lineTo(cx + 16, cy);
+        ctx.moveTo(cx - 14 * scale, cy);
+        ctx.lineTo(cx - 6 * scale, cy);
+        ctx.lineTo(cx - 2 * scale, cy - 9 * scale);
+        ctx.lineTo(cx + 3 * scale, cy + 10 * scale);
+        ctx.lineTo(cx + 7 * scale, cy - 4 * scale);
+        ctx.lineTo(cx + 14 * scale, cy);
         ctx.stroke();
     } else if (type === 3) {
         // Microscope / Cell circle
         ctx.beginPath();
-        ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 10 * scale, 0, Math.PI * 2);
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 3.8 * scale, 0, Math.PI * 2);
         ctx.fill();
     } else if (type === 4) {
         // Sun / Vitamin / Shield
         ctx.beginPath();
-        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 7.5 * scale, 0, Math.PI * 2);
         ctx.stroke();
         for (let a = 0; a < 8; a++) {
             const ang = (a * Math.PI) / 4;
             ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(ang) * 12, cy + Math.sin(ang) * 12);
-            ctx.lineTo(cx + Math.cos(ang) * 16, cy + Math.sin(ang) * 16);
+            ctx.moveTo(cx + Math.cos(ang) * 11 * scale, cy + Math.sin(ang) * 11 * scale);
+            ctx.lineTo(cx + Math.cos(ang) * 14.5 * scale, cy + Math.sin(ang) * 14.5 * scale);
             ctx.stroke();
         }
     } else {
         // Lab Flask
         ctx.beginPath();
-        ctx.moveTo(cx - 5, cy - 13);
-        ctx.lineTo(cx + 5, cy - 13);
-        ctx.lineTo(cx + 13, cy + 12);
-        ctx.lineTo(cx - 13, cy + 12);
+        ctx.moveTo(cx - 4.5 * scale, cy - 12 * scale);
+        ctx.lineTo(cx + 4.5 * scale, cy - 12 * scale);
+        ctx.lineTo(cx + 11.5 * scale, cy + 11 * scale);
+        ctx.lineTo(cx - 11.5 * scale, cy + 11 * scale);
         ctx.closePath();
         ctx.stroke();
     }
@@ -544,7 +595,6 @@ const drawVitalIconBadge = (ctx, cx, cy, r, iconIdx) => {
 
 const drawLogoTile = (ctx, logoImg, x, y, w, h) => {
     if (logoImg) {
-        // Maintain aspect ratio nicely inside (x, y, w, h)
         const ratio = Math.min(w / logoImg.width, h / logoImg.height);
         const dw = logoImg.width * ratio;
         const dh = logoImg.height * ratio;
@@ -731,9 +781,8 @@ const generateSmartReportPdfBlob = async (reportData) => {
     // ----------------------------------------------------------------
     // PRE-COMPUTE DYNAMIC PAGE COUNTS FOR DOCTOR SUMMARY & DETAIL PAGES
     // ----------------------------------------------------------------
-    // A. Doctor Summary Pages (Tata 1mg Page 2 style: grouped by testName)
-    const DOC_SUM_START_Y_FIRST = 438;
-    const DOC_SUM_START_Y_NEXT = 310;
+    const DOC_SUM_START_Y_FIRST = 446;
+    const DOC_SUM_START_Y_NEXT = 318;
     const DOC_SUM_MAX_Y = 1615;
     const DOC_SUM_GROUP_H = 54;
     const DOC_SUM_ROW_H = 68;
@@ -769,9 +818,9 @@ const generateSmartReportPdfBlob = async (reportData) => {
     });
     if (dsChunks.length > 0) docSummaryPages.push(dsChunks);
 
-    // B. Formal Detailed Pathology Pages (Tata 1mg Pages 9-35 style)
+    // Formal Detailed Pathology Pages
     const DETAIL_START_Y = 582;
-    const DETAIL_MAX_Y = 1365;
+    const DETAIL_MAX_Y = 1320;
     const DETAIL_GROUP_TITLE_H = 44;
     const DETAIL_ROW_H = 54;
 
@@ -783,7 +832,7 @@ const generateSmartReportPdfBlob = async (reportData) => {
         const params = Array.isArray(group.parameters) ? group.parameters : [];
         if (params.length === 0) return;
 
-        const estCommentH = group.interpretation ? 135 : 24;
+        const estCommentH = group.interpretation ? 130 : 24;
         if (dtY + DETAIL_GROUP_TITLE_H + DETAIL_ROW_H > DETAIL_MAX_Y && dtChunks.length > 0) {
             detailPages.push(dtChunks);
             dtChunks = [];
@@ -798,10 +847,18 @@ const generateSmartReportPdfBlob = async (reportData) => {
                 dtY = DETAIL_START_Y;
             }
             dtY += DETAIL_GROUP_TITLE_H;
-            const isFinalSliceCheck = DETAIL_MAX_Y - dtY;
-            const avail = Math.max(1, Math.floor(isFinalSliceCheck / DETAIL_ROW_H));
-            const slice = params.slice(pStart, pStart + avail);
+            const remainingParams = params.length - pStart;
+            const maxRowsFit = Math.max(1, Math.floor((DETAIL_MAX_Y - dtY) / DETAIL_ROW_H));
+            const fitsWithComment =
+                remainingParams <= maxRowsFit &&
+                dtY + remainingParams * DETAIL_ROW_H + estCommentH <= 1415;
+
+            const sliceCount = fitsWithComment
+                ? remainingParams
+                : Math.max(1, Math.min(remainingParams, maxRowsFit));
+            const slice = params.slice(pStart, pStart + sliceCount);
             const isLastOfGroup = pStart + slice.length >= params.length;
+
             dtChunks.push({
                 group,
                 paramsSlice: slice,
@@ -817,7 +874,7 @@ const generateSmartReportPdfBlob = async (reportData) => {
     const pageCanvases = [];
 
     // ==============================================================
-    // PAGE 1: DIABETESWALA ADVERTISEMENT COVER
+    // PAGE 1: DIABETESWALA PREMIUM COVER SHEET
     // ==============================================================
     {
         const { canvas, ctx } = createA4Canvas();
@@ -829,117 +886,201 @@ const generateSmartReportPdfBlob = async (reportData) => {
             ctx.textAlign = 'left';
         };
 
+        // Soft off-white canvas background
         ctx.fillStyle = '#fafaff';
         ctx.fillRect(0, 0, 1240, 1754);
 
-        // Indigo hero band
-        const hero = ctx.createLinearGradient(0, 0, 1240, 620);
+        // Indigo Hero Band with subtle wave contours & red-600 bottom trim
+        const hero = ctx.createLinearGradient(0, 0, 1240, 590);
         hero.addColorStop(0, THEME.primaryDark);
-        hero.addColorStop(1, THEME.primaryMid);
+        hero.addColorStop(0.6, THEME.primary);
+        hero.addColorStop(1, '#4b4eb8');
         ctx.fillStyle = hero;
         ctx.fillRect(0, 0, 1240, 590);
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
-        [330, 250, 170].forEach((r) => {
+
+        drawCoverContourWaves(ctx, 'rgba(255, 255, 255, 0.08)', 590);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        [330, 240, 150].forEach((r) => {
             ctx.beginPath();
-            ctx.arc(1130, 150, r, 0, Math.PI * 2);
+            ctx.arc(1140, 140, r, 0, Math.PI * 2);
             ctx.fill();
         });
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
+        ctx.beginPath();
+        ctx.arc(1140, 140, 82, 0, Math.PI * 2);
+        ctx.fill();
 
-        fillRoundRect(ctx, 72, 52, 128, 92, 18, '#ffffff');
-        drawLogoTile(ctx, activeLogo, 80, 58, 112, 80);
-        write(BRAND.name, 222, 100, 42, '#ffffff', true);
-        write(BRAND.tagline, 222, 132, 16, '#c7d2fe', true);
+        // Crisp red-600 secondary accent ribbon along hero base
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(0, 583, 1240, 7);
 
-        write('Take charge of', 72, 270, 74, '#ffffff', true);
-        write('your sugar.', 72, 352, 74, '#ffffff', true);
-        write('Diabetes and preventive care diagnostics, from test to follow-up.', 72, 408, 25, '#e0e7ff');
+        // Brand Logo & Top Right Smart Report Badge (red-600)
+        fillShadowRoundRect(ctx, 72, 48, 128, 92, 18, '#ffffff', 'rgba(0,0,0,0.2)', 16, 4);
+        drawLogoTile(ctx, activeLogo, 80, 54, 112, 80);
+        write(BRAND.name, 222, 96, 42, '#ffffff', true);
+        write(BRAND.tagline, 222, 128, 15, '#c7d2fe', true);
 
-        // Patient card
-        fillRoundRect(ctx, 72, 452, 1096, 196, 24, '#ffffff');
-        strokeRoundRect(ctx, 72, 452, 1096, 196, 24, THEME.primaryBorder, 2);
-        write('Personal Health Smart Report, prepared for', 108, 500, 19, THEME.muted);
-        write(String(patient.name || 'Patient').slice(0, 36), 108, 550, 40, THEME.black, true);
+        fillShadowRoundRect(ctx, 928, 64, 240, 44, 22, THEME.secondary, 'rgba(0,0,0,0.25)', 12, 4);
+        write('SMART REPORT 3.0', 1048, 93, 16, '#ffffff', true, 'center');
+
+        // Hero Headline
+        write('Take charge of', 72, 252, 74, '#ffffff', true);
+        write('your sugar.', 72, 334, 74, '#ffffff', true);
+        fillRoundRect(ctx, 74, 352, 130, 7, 3.5, THEME.secondary);
+        write(
+            'Diabetes and preventive care diagnostics, from precision lab test to guided follow-up.',
+            72,
+            402,
+            23,
+            '#e0e7ff'
+        );
+
+        // Elevated Patient Card
+        fillShadowRoundRect(ctx, 72, 448, 1096, 202, 24, '#ffffff', 'rgba(41, 43, 109, 0.14)', 26, 10);
+        strokeRoundRect(ctx, 72, 448, 1096, 202, 24, THEME.primaryBorder, 1.5);
+        // Secondary red-600 left accent bar
+        fillRoundRect(ctx, 90, 476, 7, 146, 3.5, THEME.secondary);
+
+        write('PERSONAL HEALTH SMART REPORT, PREPARED FOR', 118, 492, 14, THEME.secondary, true);
+        write(String(patient.name || 'Patient').slice(0, 34), 118, 544, 40, THEME.black, true);
+
+        // Top-right verified badge inside patient card
+        fillRoundRect(ctx, 962, 480, 176, 34, 17, THEME.normalBg);
+        strokeRoundRect(ctx, 962, 480, 176, 34, 17, THEME.normalBorder, 1);
+        write('● VERIFIED REPORT', 1050, 502, 13, THEME.normalGreen, true, 'center');
+
+        ctx.strokeStyle = THEME.lightBorder;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(118, 566);
+        ctx.lineTo(1138, 566);
+        ctx.stroke();
+
         [
-            ['Gender / age', `${patient.gender || 'N/A'} / ${patient.age || '--'} Yrs`, 108],
-            ['Sample collected', formatDateSlash(reportData.sampleCollectedOn), 420],
-            ['Booking ID', String(bookingId).slice(-24), 720]
+            ['GENDER / AGE', `${patient.gender || 'N/A'} / ${patient.age || '--'} Yrs`, 118],
+            ['SAMPLE COLLECTED', formatDateSlash(reportData.sampleCollectedOn), 440],
+            ['BOOKING ID', String(bookingId).slice(-24), 760]
         ].forEach(([label, value, x]) => {
-            write(label, x, 590, 16, THEME.muted);
-            write(value, x, 622, 22, THEME.dark, true);
+            write(label, x, 594, 13, THEME.muted, true);
+            write(value, x, 626, 21, THEME.dark, true);
         });
 
-        // Services grid
-        write(`Why choose ${BRAND.name}?`, 72, 718, 32, THEME.black, true);
+        // Services Grid
+        write(`Why choose ${BRAND.name}?`, 72, 712, 30, THEME.black, true);
+        drawDualAccentBar(ctx, 72, 724, 68, 26, 4);
+
         [
-            ['Home sample collection', 'Book a test and give your sample at home.'],
-            ['Automated lab testing', 'Sugar, HbA1c and preventive health tests.'],
-            ['Smart Reports', 'Results with out-of-range values highlighted.'],
-            ['Trend tracking', 'Follow your sugar and vitals over time.'],
-            ['Doctor consultations', 'Discuss your results and next steps.'],
-            ['Reports online', 'View your reports on the portal.']
-        ].forEach(([title, desc], i) => {
+            ['Home sample collection', 'Book a test and give your sample comfortably at home.', true],
+            ['Automated lab testing', 'High-precision sugar, HbA1c and preventive panels.', false],
+            ['Smart Reports', 'Visual reports with out-of-range markers highlighted.', true],
+            ['Trend tracking', 'Track your blood sugar and vitals cleanly over time.', false],
+            ['Doctor consultations', 'Discuss results and personalized next steps easily.', true],
+            ['Reports online', 'Access and share verified reports anytime online.', false]
+        ].forEach(([title, desc, useRedAccent], i) => {
             const x = 72 + (i % 3) * 372;
-            const y = 744 + Math.floor(i / 3) * 154;
-            fillRoundRect(ctx, x, y, 352, 138, 18, '#ffffff');
-            strokeRoundRect(ctx, x, y, 352, 138, 18, THEME.lightBorder, 2);
-            drawVitalIconBadge(ctx, x + 42, y + 42, 26, [2, 1, 5, 3, 4, 0][i]);
-            write(title, x + 82, y + 49, 19, THEME.primary, true);
-            ctx.font = '17px Arial, sans-serif';
+            const y = 746 + Math.floor(i / 3) * 152;
+            fillShadowRoundRect(ctx, x, y, 352, 136, 18, '#ffffff', 'rgba(15, 23, 42, 0.06)', 14, 4);
+            strokeRoundRect(
+                ctx,
+                x,
+                y,
+                352,
+                136,
+                18,
+                useRedAccent ? THEME.secondaryBorder : THEME.lightBorder,
+                1.5
+            );
+            drawVitalIconBadge(ctx, x + 42, y + 42, 25, [2, 1, 5, 3, 4, 0][i], useRedAccent);
+            write(title, x + 80, y + 49, 18, useRedAccent ? THEME.secondaryDark : THEME.primary, true);
+            ctx.font = '16px Arial, sans-serif';
             wrapCanvasText(ctx, desc, 310).forEach((ln, l) =>
-                write(ln, x + 20, y + 98 + l * 23, 17, THEME.text)
+                write(ln, x + 20, y + 95 + l * 22, 16, THEME.text)
             );
         });
 
-        // Education table (American Diabetes Association diagnostic ranges)
-        write('Know your sugar numbers', 72, 1100, 32, THEME.black, true);
-        fillRoundRect(ctx, 72, 1122, 1096, 48, 10, THEME.primary);
-        ['Test', 'Normal', 'Prediabetes', 'Diabetes range'].forEach((h, i) =>
-            write(h, [96, 470, 690, 930][i], 1153, 18, '#ffffff', true)
+        // Education Table (American Diabetes Association diagnostic ranges)
+        write('Know your sugar numbers', 72, 1094, 30, THEME.black, true);
+        drawDualAccentBar(ctx, 72, 1106, 68, 26, 4);
+
+        fillShadowRoundRect(ctx, 72, 1122, 1096, 194, 16, '#ffffff', 'rgba(15, 23, 42, 0.06)', 14, 4);
+        strokeRoundRect(ctx, 72, 1122, 1096, 194, 16, THEME.lightBorder, 1.5);
+
+        fillRoundRect(ctx, 72, 1122, 1096, 48, 12, THEME.primary);
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(72, 1152, 1096, 18);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(72, 1167, 1096, 3);
+
+        ['Diagnostic Test', 'Normal', 'Prediabetes', 'Diabetes Range'].forEach((h, i) =>
+            write(h, [98, 480, 700, 930][i], 1153, 17, '#ffffff', true)
         );
         [
             ['Fasting glucose (mg/dL)', 'Below 100', '100 to 125', '126 or above'],
             ['2-hour glucose tolerance (mg/dL)', 'Below 140', '140 to 199', '200 or above'],
             ['HbA1c (%)', 'Below 5.7', '5.7 to 6.4', '6.5 or above']
         ].forEach((row, r) => {
-            const y = 1204 + r * 44;
-            row.forEach((cell, i) =>
-                write(cell, [96, 470, 690, 930][i], y, 18,
-                    [THEME.dark, THEME.normalGreen, '#b45309', THEME.alertText][i], true)
-            );
-            ctx.fillStyle = THEME.lightBorder;
-            ctx.fillRect(72, y + 15, 1096, 1.5);
+            const rowTop = 1170 + r * 48;
+            if (r % 2 === 1) {
+                ctx.fillStyle = THEME.surface;
+                ctx.fillRect(74, rowTop, 1092, 46);
+            }
+            const y = rowTop + 30;
+            write(row[0], 98, y, 17, THEME.dark, true);
+            write(row[1], 480, y, 17, THEME.normalGreen, true);
+            write(row[2], 700, y, 17, THEME.warnAmber, true);
+
+            fillRoundRect(ctx, 922, rowTop + 9, 186, 28, 14, THEME.secondaryLight);
+            strokeRoundRect(ctx, 922, rowTop + 9, 186, 28, 14, THEME.secondaryBorder, 1);
+            write(row[3], 1015, y - 1, 15, THEME.secondary, true, 'center');
         });
-        write('General adult screening ranges (ADA), not for pregnancy. Diagnosis and personal targets need your doctor.',
-            72, 1337, 15, THEME.muted);
+        write(
+            '* General adult screening ranges (ADA), not for pregnancy. Diagnosis and personal targets require physician review.',
+            72,
+            1342,
+            14,
+            THEME.muted
+        );
 
-        // Call to action with QR
-        fillRoundRect(ctx, 72, 1366, 1096, 292, 28, THEME.primaryDark);
-        write('Book your next test today', 112, 1436, 38, '#ffffff', true);
-        write('Regular checks help you act early.', 112, 1478, 22, '#c7d2fe');
-        fillRoundRect(ctx, 112, 1512, 420, 62, 31, '#ffffff');
-        write(BRAND.website, 322, 1551, 23, THEME.primary, true, 'center');
-        write(`Email: ${BRAND.supportEmail}`, 112, 1620, 19, '#e0e7ff');
-        fillRoundRect(ctx, 884, 1390, 248, 244, 20, '#ffffff');
-        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 918, 1404, 180);
-        write('Scan to visit', 1008, 1615, 18, THEME.primary, true, 'center');
+        // Call-to-action Banner with red-600 CTA highlight & QR
+        fillShadowRoundRect(ctx, 72, 1368, 1096, 288, 26, THEME.primaryDark, 'rgba(41, 43, 109, 0.2)', 22, 8);
+        fillRoundRect(ctx, 72, 1368, 12, 288, 6, THEME.secondary);
 
-        write(`${BRAND.name} Diagnostics • ${String(labName).slice(0, 60)}`, 72, 1712, 16, THEME.muted);
-        write(`Page 1/${totalPages}`, 1168, 1712, 16, THEME.muted, false, 'right');
+        fillRoundRect(ctx, 114, 1402, 224, 30, 15, THEME.secondary);
+        write('PREVENTIVE CARE PORTAL', 226, 1422, 12, '#ffffff', true, 'center');
+
+        write('Book your next test today', 114, 1474, 36, '#ffffff', true);
+        write('Consistent monitoring helps prevent complications early.', 114, 1512, 20, '#c7d2fe');
+
+        fillRoundRect(ctx, 114, 1540, 420, 56, 28, '#ffffff');
+        write(BRAND.website, 324, 1575, 22, THEME.primary, true, 'center');
+        write(`Support: ${BRAND.supportEmail}`, 114, 1630, 17, '#e0e7ff');
+
+        fillShadowRoundRect(ctx, 886, 1392, 246, 240, 20, '#ffffff', 'rgba(0,0,0,0.2)', 14, 4);
+        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 921, 1406, 176);
+        write('Scan to visit portal', 1009, 1614, 16, THEME.secondary, true, 'center');
+
+        // Footer
+        ctx.fillStyle = THEME.lightBorder;
+        ctx.fillRect(72, 1680, 1096, 1.5);
+        write(`${BRAND.name} Diagnostics  •  ${String(labName).slice(0, 58)}`, 72, 1714, 15, THEME.muted);
+        write(`Page 1 / ${totalPages}`, 1168, 1714, 15, THEME.primary, true, 'right');
 
         pageCanvases.push(canvas);
     }
 
     // ==============================================================
-    // PAGE 2: PERSONALIZED SUMMARY & VITAL PARAMETERS (Healthians Style in #3d3f96)
+    // PAGE 2: PERSONALIZED SUMMARY & VITAL PARAMETERS
     // ==============================================================
     {
         const { canvas, ctx } = createA4Canvas();
 
-        // Top Full-Width Indigo Header Bar
+        // Top Full-Width Indigo Header Bar + red-600 Accent Trim
         ctx.fillStyle = THEME.primary;
         ctx.fillRect(0, 0, 1240, 108);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(0, 108, 1240, 6);
 
-        // Logo on left in clean white pill + Brand Name
         fillRoundRect(ctx, 44, 18, 92, 72, 14, '#ffffff');
         drawLogoTile(ctx, activeLogo, 50, 22, 80, 64);
 
@@ -947,98 +1088,124 @@ const generateSmartReportPdfBlob = async (reportData) => {
         ctx.font = 'bold 34px Arial, sans-serif';
         ctx.fillText(BRAND.name, 154, 66);
 
-        ctx.font = 'bold 30px Arial, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText('Smart Report 3.0', 1192, 66);
+        fillRoundRect(ctx, 892, 34, 300, 42, 21, THEME.secondary);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 21px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Smart Report 3.0', 1042, 62);
         ctx.textAlign = 'left';
 
         // Subheader Metadata Row
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillStyle = THEME.secondary;
+        ctx.font = 'bold 15px Arial, sans-serif';
         ctx.fillText('HEALTH ANALYSIS', 48, 158);
 
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 28px Arial, sans-serif';
-        ctx.fillText('Personalized Summary & Vital Parameters', 48, 196);
+        ctx.fillText('Personalized Summary & Vital Parameters', 48, 194);
+        drawDualAccentBar(ctx, 48, 206, 80, 32, 4);
 
         ctx.textAlign = 'right';
+        ctx.fillStyle = THEME.black;
         ctx.font = 'bold 19px Arial, sans-serif';
-        ctx.fillText(String(patient.name || 'Patient').toUpperCase(), 1192, 168);
+        ctx.fillText(String(patient.name || 'Patient').toUpperCase(), 1192, 166);
         ctx.fillStyle = THEME.muted;
         ctx.font = '15px Arial, sans-serif';
         ctx.fillText(
-            `Booking ID : ${bookingId} | Sample Collection Date : ${formatDateMonthShort(
+            `Booking ID : ${bookingId}  |  Sample Collection : ${formatDateMonthShort(
                 reportData.sampleCollectedOn
             )}`,
             1192,
-            196
+            194
         );
         ctx.textAlign = 'left';
 
-        ctx.strokeStyle = THEME.border;
+        ctx.strokeStyle = THEME.lightBorder;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(48, 222);
-        ctx.lineTo(1192, 222);
+        ctx.moveTo(48, 226);
+        ctx.lineTo(1192, 226);
         ctx.stroke();
 
         // Left Greeting & Vital Count Intro
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 25px Arial, sans-serif';
-        ctx.fillText(`${String(patient.name || 'Patient').toUpperCase()},`, 48, 286);
+        ctx.fillText(`${String(patient.name || 'Patient').toUpperCase()},`, 48, 282);
 
         ctx.fillStyle = THEME.text;
-        ctx.font = '20px Arial, sans-serif';
+        ctx.font = '19px Arial, sans-serif';
         const intro1 = wrapCanvasText(
             ctx,
-            'Congratulations, We have successfully completed your health diagnosis. This is a big step towards staying on top of your health and identify potential to improve!',
-            770
+            'Congratulations, we have successfully completed your health diagnosis. This is an important step towards staying on top of your health and spotting areas to improve.',
+            790
         );
-        intro1.forEach((ln, idx) => ctx.fillText(ln, 48, 324 + idx * 30));
+        intro1.forEach((ln, idx) => ctx.fillText(ln, 48, 320 + idx * 29));
 
         const vitalItems = keyParams.slice(0, 10);
         const vitalCount = vitalItems.length || testResults.length;
 
-        ctx.fillStyle = THEME.black;
+        ctx.fillStyle = THEME.primary;
         ctx.font = 'bold 23px Arial, sans-serif';
         ctx.fillText(
             `${vitalCount} Vital Health Parameters of a Human Body Ecosystem`,
             48,
-            422
+            420
         );
 
         ctx.fillStyle = THEME.text;
-        ctx.font = '19px Arial, sans-serif';
+        ctx.font = '18px Arial, sans-serif';
         const intro2 = wrapCanvasText(
             ctx,
-            'Below are the health parameters which require routine checkups for primary healthcare. The view also includes personalised information depending on the tests you have taken.',
-            770
+            'Below is a snapshot of your analyzed biomarkers, highlighting normal findings alongside parameters needing clinical attention.',
+            790
         );
-        intro2.forEach((ln, idx) => ctx.fillText(ln, 48, 458 + idx * 28));
+        intro2.forEach((ln, idx) => ctx.fillText(ln, 48, 456 + idx * 27));
 
-        // Right "Your Health Score" Square Box (#3d3f96)
-        const score = Number(reportData.healthScore ?? 100);
-        fillRoundRect(ctx, 906, 258, 284, 256, 8, THEME.primary);
+        // Right "Your Health Score" Card with Circular Progress Gauge
+        const score = Math.max(0, Math.min(100, Number(reportData.healthScore ?? 100)));
+        fillShadowRoundRect(ctx, 906, 252, 284, 266, 18, THEME.primary, 'rgba(61, 63, 150, 0.25)', 20, 8);
+        fillRoundRect(ctx, 954, 240, 188, 28, 14, THEME.secondary);
 
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
-        ctx.font = 'bold 20px Arial, sans-serif';
-        ctx.fillText('Your Health Score', 1048, 302);
+        ctx.font = 'bold 13px Arial, sans-serif';
+        ctx.fillText('HEALTH INDEX', 1048, 259);
 
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.fillText('Your Health Score', 1048, 304);
+
+        // Track ring
         ctx.beginPath();
         ctx.arc(1048, 392, 66, 0, Math.PI * 2);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 10;
         ctx.stroke();
 
-        ctx.font = 'bold 54px Arial, sans-serif';
-        ctx.fillText(String(score), 1048, 404);
-        ctx.font = '17px Arial, sans-serif';
-        ctx.fillText('Out of 100', 1048, 434);
+        // Active score arc
+        const arcColor = score >= 80 ? '#4ade80' : score >= 55 ? '#fbbf24' : '#f87171';
+        ctx.beginPath();
+        ctx.arc(
+            1048,
+            392,
+            66,
+            -Math.PI / 2,
+            -Math.PI / 2 + (Math.PI * 2 * score) / 100
+        );
+        ctx.strokeStyle = arcColor;
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.lineCap = 'butt';
 
-        ctx.font = 'italic 14px Arial, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 52px Arial, sans-serif';
+        ctx.fillText(String(score), 1048, 404);
+        ctx.font = '16px Arial, sans-serif';
         ctx.fillStyle = '#e0e7ff';
-        ctx.fillText('*Calculated from test reports', 1048, 492);
+        ctx.fillText('Out of 100', 1048, 432);
+
+        ctx.font = 'italic 13px Arial, sans-serif';
+        ctx.fillText('*Calculated from evaluated parameters', 1048, 496);
         ctx.textAlign = 'left';
 
         // Center Human Body Constellation Silhouette
@@ -1054,68 +1221,106 @@ const generateSmartReportPdfBlob = async (reportData) => {
 
         const drawVitalRowItem = (entry, isLeft, slotIdx) => {
             const { item, idx } = entry;
-            const rowY = 626 + slotIdx * 188;
-            const iconX = isLeft ? 88 : 836;
-            const textX = isLeft ? 154 : 902;
-            const maxTextW = isLeft ? 280 : 284;
+            const isBad = Boolean(item.isAbnormal);
+            const cardX = isLeft ? 44 : 800;
+            const cardW = 396;
+            const cardY = 594 + slotIdx * 196;
+            const cardH = 172;
 
-            drawVitalIconBadge(ctx, iconX, rowY + 34, 40, idx);
+            fillShadowRoundRect(
+                ctx,
+                cardX,
+                cardY,
+                cardW,
+                cardH,
+                16,
+                isBad ? THEME.secondaryLight : '#ffffff',
+                'rgba(15, 23, 42, 0.06)',
+                14,
+                4
+            );
+            strokeRoundRect(
+                ctx,
+                cardX,
+                cardY,
+                cardW,
+                cardH,
+                16,
+                isBad ? THEME.secondaryBorder : THEME.lightBorder,
+                1.5
+            );
+            // Status left accent bar
+            fillRoundRect(
+                ctx,
+                cardX + 8,
+                cardY + 20,
+                5,
+                cardH - 40,
+                2.5,
+                isBad ? THEME.secondary : THEME.normalGreen
+            );
+
+            const iconX = cardX + 60;
+            const textX = cardX + 108;
+            const maxTextW = cardW - 124;
+
+            drawVitalIconBadge(ctx, iconX, cardY + 56, 34, idx, isBad);
 
             ctx.fillStyle = THEME.black;
-            ctx.font = 'bold 22px Arial, sans-serif';
+            ctx.font = 'bold 20px Arial, sans-serif';
             const titleLines = wrapCanvasText(
                 ctx,
                 item.parameterName || item.testName || 'Vital Parameter',
                 maxTextW
             ).slice(0, 2);
             titleLines.forEach((ln, lIdx) => {
-                ctx.fillText(ln, textX, rowY + 18 + lIdx * 26);
+                ctx.fillText(ln, textX, cardY + 42 + lIdx * 24);
             });
 
-            const valOffsetY = rowY + 22 + titleLines.length * 26;
-            ctx.fillStyle = THEME.text;
-            ctx.font = 'bold 17px Arial, sans-serif';
+            const valOffsetY = cardY + 48 + titleLines.length * 24;
+            ctx.fillStyle = isBad ? THEME.secondaryDark : THEME.primary;
+            ctx.font = 'bold 16px Arial, sans-serif';
             ctx.fillText(
-                `${item.testName ? `${String(item.testName).slice(0, 22)}: ` : ''}${item.value ?? '---'
+                `${item.testName ? `${String(item.testName).slice(0, 20)}: ` : ''}${item.value ?? '---'
                     } ${item.unit || ''}`.trim(),
                 textX,
                 valOffsetY
             );
 
-            // Status dot + Concern / Everything looks good
-            const dotY = valOffsetY + 24;
-            const isBad = Boolean(item.isAbnormal);
-            ctx.fillStyle = isBad ? THEME.alertRed : THEME.normalGreen;
-            ctx.beginPath();
-            ctx.arc(textX + 5, dotY - 5, 4.5, 0, Math.PI * 2);
-            ctx.fill();
+            // Status Pill
+            const pillY = cardY + cardH - 42;
+            const pillBg = isBad ? '#ffffff' : THEME.normalBg;
+            const pillBorder = isBad ? THEME.secondaryBorder : THEME.normalBorder;
+            const pillFg = isBad ? THEME.secondary : THEME.normalGreen;
+            const pillTxt = isBad ? '● Attention Needed' : '● Everything looks good';
 
-            ctx.font = 'bold 17px Arial, sans-serif';
-            ctx.fillText(
-                isBad ? 'Concern' : 'Everything looks good',
-                textX + 16,
-                dotY
-            );
+            fillRoundRect(ctx, textX, pillY, 214, 26, 13, pillBg);
+            strokeRoundRect(ctx, textX, pillY, 214, 26, 13, pillBorder, 1);
+            ctx.fillStyle = pillFg;
+            ctx.font = 'bold 13px Arial, sans-serif';
+            ctx.fillText(pillTxt, textX + 12, pillY + 18);
         };
 
         leftItems.slice(0, 5).forEach((entry, sIdx) => drawVitalRowItem(entry, true, sIdx));
         rightItems.slice(0, 5).forEach((entry, sIdx) => drawVitalRowItem(entry, false, sIdx));
 
-        // Bottom Full-Width Indigo Bar
+        // Bottom Full-Width Indigo Bar + red-600 top accent
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(0, 1662, 1240, 6);
         ctx.fillStyle = THEME.primary;
         ctx.fillRect(0, 1668, 1240, 86);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText(`${BRAND.name} • ${BRAND.website}`, 48, 1718);
+        ctx.fillText(`${BRAND.name}  •  ${BRAND.website}`, 48, 1718);
         ctx.textAlign = 'right';
-        ctx.fillText(`Page 2/${totalPages}`, 1192, 1718);
+        ctx.fillText(`Page 2 / ${totalPages}`, 1192, 1718);
         ctx.textAlign = 'left';
 
         pageCanvases.push(canvas);
     }
 
     // ==============================================================
-    // DOCTOR SUMMARY PAGES (Tata 1mg Pages 2–8 Clean Summary Format)
+    // DOCTOR SUMMARY PAGES
     // ==============================================================
     const drawDoctorSummaryHeader = (ctx) => {
         ctx.fillStyle = THEME.primaryTint;
@@ -1124,26 +1329,30 @@ const generateSmartReportPdfBlob = async (reportData) => {
         drawLogoTile(ctx, activeLogo, 48, 28, 96, 68);
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 28px Arial, sans-serif';
-        ctx.fillText(`${BRAND.name} Labs`, 160, 74);
+        ctx.fillText(`${BRAND.name} `, 160, 74);
+        const bw = ctx.measureText(`${BRAND.name} `).width;
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillText('| Labs', 160 + bw, 74);
 
-        // 4-column top metadata strip
         const cols = [
             ['Patient ID', bookingId, 520],
             ['Date of Collection', formatDateSlash(reportData.sampleCollectedOn), 690],
             ['Prepared for', patient.name || 'Patient', 900],
-            ['Gender/age', `${patient.gender || '--'} / ${patient.age || '--'} Yrs`, 1044]
+            ['Gender/Age', `${patient.gender || '--'} / ${patient.age || '--'} Yrs`, 1044]
         ];
         cols.forEach(([lbl, val, x]) => {
             ctx.fillStyle = THEME.muted;
-            ctx.font = '16px Arial, sans-serif';
+            ctx.font = '14px Arial, sans-serif';
             ctx.fillText(lbl, x, 50);
             ctx.fillStyle = THEME.black;
-            ctx.font = 'bold 19px Arial, sans-serif';
-            ctx.fillText(String(val).slice(0, 18), x, 82);
+            ctx.font = 'bold 18px Arial, sans-serif';
+            ctx.fillText(String(val).slice(0, 18), x, 80);
         });
 
         ctx.fillStyle = THEME.primary;
-        ctx.fillRect(0, 140, 1240, 3);
+        ctx.fillRect(0, 138, 960, 4);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(960, 138, 280, 4);
     };
 
     docSummaryPages.forEach((chunks, sIdx) => {
@@ -1153,120 +1362,160 @@ const generateSmartReportPdfBlob = async (reportData) => {
 
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 34px Arial, sans-serif';
-        ctx.fillText('Doctor Summary', 48, 204);
+        ctx.fillText('Doctor Summary', 48, 200);
+        drawDualAccentBar(ctx, 48, 212, 86, 34, 4);
 
         ctx.fillStyle = THEME.text;
-        ctx.font = '19px Arial, sans-serif';
+        ctx.font = '18px Arial, sans-serif';
         ctx.fillText(
             String(allTestNames || 'Comprehensive Health Checkup With Smart Report').slice(0, 82),
             48,
-            238
+            246
         );
 
         let y = DOC_SUM_START_Y_NEXT;
         if (sIdx === 0) {
-            fillRoundRect(ctx, 48, 260, 1144, 96, 10, THEME.noteBg);
-            strokeRoundRect(ctx, 48, 260, 1144, 96, 10, THEME.noteBorder, 1);
-            ctx.fillStyle = THEME.dark;
-            ctx.font = 'bold 17px Arial, sans-serif';
-            ctx.fillText('Note', 70, 294);
+            fillRoundRect(ctx, 48, 266, 1144, 92, 12, THEME.noteBg);
+            strokeRoundRect(ctx, 48, 266, 1144, 92, 12, THEME.noteBorder, 1.2);
+            fillRoundRect(ctx, 48, 266, 7, 92, 3.5, THEME.secondary);
+
+            fillRoundRect(ctx, 72, 284, 64, 24, 12, THEME.secondary);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 13px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('NOTE', 104, 301);
+            ctx.textAlign = 'left';
+
             ctx.font = '16px Arial, sans-serif';
             ctx.fillStyle = THEME.text;
             const nLines = wrapCanvasText(
                 ctx,
-                'This is an electronically generated summary of clinically significant parameters of the attached report. It is advised to read this summary in conjunction with the attached report and to correlate it clinically. Out-of-range values are highlighted.',
-                1020
+                'This is an electronically generated summary of clinically significant parameters. Please read this summary in conjunction with the detailed pathology sheets and correlate clinically. Values outside reference intervals are highlighted in red.',
+                1010
             );
-            nLines.slice(0, 3).forEach((ln, lIdx) => ctx.fillText(ln, 134, 294 + lIdx * 24));
+            nLines.slice(0, 3).forEach((ln, lIdx) => ctx.fillText(ln, 152, 301 + lIdx * 23));
             y = DOC_SUM_START_Y_FIRST;
         }
 
-        // Table Header
-        ctx.strokeStyle = THEME.border;
-        ctx.beginPath();
-        ctx.moveTo(48, y - 42);
-        ctx.lineTo(1192, y - 42);
-        ctx.stroke();
-
-        ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 19px Arial, sans-serif';
-        ctx.fillText('Test Name', 56, y - 14);
-        ctx.fillText('Result', 510, y - 14);
-        ctx.fillText('Bio. Ref. Interval', 720, y - 14);
-        ctx.fillText('Status', 1020, y - 14);
+        // Styled Rounded Table Header
+        fillRoundRect(ctx, 48, y - 50, 1144, 44, 10, THEME.primary);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 17px Arial, sans-serif';
+        ctx.fillText('Test Name', 68, y - 22);
+        ctx.fillText('Result', 510, y - 22);
+        ctx.fillText('Bio. Ref. Interval', 720, y - 22);
+        ctx.fillText('Status', 1040, y - 22);
         y += 6;
 
         const colDate = formatDateMonthShort(reportData.sampleCollectedOn);
 
         chunks.forEach(({ testName, paramsSlice }) => {
-            // Group Banner (Indigo tint bar)
-            fillRoundRect(ctx, 48, y, 1144, 42, 6, THEME.primaryLight);
+            // Group Banner
+            fillRoundRect(ctx, 48, y, 1144, 42, 8, THEME.primaryLight);
+            fillRoundRect(ctx, 48, y, 6, 42, 3, THEME.primary);
             ctx.fillStyle = THEME.black;
             ctx.font = 'bold 18px Arial, sans-serif';
-            ctx.fillText(String(testName || '').slice(0, 42), 64, y + 27);
+            ctx.fillText(String(testName || '').slice(0, 42), 68, y + 27);
+
+            fillRoundRect(ctx, 504, y + 8, 126, 26, 13, '#ffffff');
             ctx.fillStyle = THEME.primary;
-            ctx.fillText(colDate, 510, y + 27);
+            ctx.font = 'bold 14px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(colDate, 567, y + 26);
+            ctx.textAlign = 'left';
             y += 48;
 
-            paramsSlice.forEach((param) => {
-                ctx.fillStyle = param.isAbnormal ? THEME.black : THEME.text;
-                ctx.font = `${param.isAbnormal ? 'bold' : ''} 18px Arial, sans-serif`.trim();
-                ctx.fillText(String(param.name || '').slice(0, 36), 64, y + 36);
+            paramsSlice.forEach((param, pIdx) => {
+                const isBad = Boolean(param.isAbnormal);
+                if (isBad) {
+                    ctx.fillStyle = THEME.secondaryLight;
+                    ctx.fillRect(48, y + 2, 1144, DOC_SUM_ROW_H - 6);
+                    ctx.fillStyle = THEME.secondary;
+                    ctx.fillRect(48, y + 2, 5, DOC_SUM_ROW_H - 6);
+                } else if (pIdx % 2 === 1) {
+                    ctx.fillStyle = THEME.surface;
+                    ctx.fillRect(48, y + 2, 1144, DOC_SUM_ROW_H - 6);
+                }
 
-                ctx.fillStyle = param.isAbnormal ? THEME.alertText : THEME.black;
+                ctx.fillStyle = isBad ? THEME.black : THEME.text;
+                ctx.font = `${isBad ? 'bold' : ''} 18px Arial, sans-serif`.trim();
+                ctx.fillText(String(param.name || '').slice(0, 36), 68, y + 39);
+
+                ctx.fillStyle = isBad ? THEME.secondary : THEME.black;
                 ctx.font = 'bold 18px Arial, sans-serif';
-                ctx.fillText(`${param.value ?? '---'} ${param.unit || ''}`.trim(), 510, y + 36);
+                ctx.fillText(`${param.value ?? '---'} ${param.unit || ''}`.trim(), 510, y + 39);
 
                 ctx.fillStyle = THEME.text;
-                ctx.font = '18px Arial, sans-serif';
+                ctx.font = '17px Arial, sans-serif';
                 const refTxt =
                     param.minRef || param.maxRef ? `${param.minRef || '--'} - ${param.maxRef || '--'}` : 'N/A';
-                ctx.fillText(refTxt, 720, y + 36);
+                ctx.fillText(refTxt, 720, y + 39);
 
                 // Status Pill
-                const stBg = param.isAbnormal ? THEME.alertBg : THEME.normalBg;
-                const stFg = param.isAbnormal ? THEME.alertText : THEME.normalGreen;
-                const stTxt = param.isAbnormal
-                    ? `${param.flag || 'Attention'}`
-                    : 'Normal';
-                fillRoundRect(ctx, 1016, y + 14, 150, 32, 16, stBg);
+                const stBg = isBad ? '#ffffff' : THEME.normalBg;
+                const stBorder = isBad ? THEME.secondaryBorder : THEME.normalBorder;
+                const stFg = isBad ? THEME.secondary : THEME.normalGreen;
+                const flagPrefix = isBad
+                    ? param.flag === 'High'
+                        ? '▲ '
+                        : param.flag === 'Low'
+                            ? '▼ '
+                            : '● '
+                    : '● ';
+                const stTxt = `${flagPrefix}${isBad ? param.flag || 'Attention' : 'Normal'}`;
+
+                fillRoundRect(ctx, 1016, y + 16, 154, 32, 16, stBg);
+                strokeRoundRect(ctx, 1016, y + 16, 154, 32, 16, stBorder, 1.2);
                 ctx.fillStyle = stFg;
                 ctx.font = 'bold 15px Arial, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(stTxt, 1091, y + 35);
+                ctx.fillText(stTxt, 1093, y + 37);
                 ctx.textAlign = 'left';
 
                 y += DOC_SUM_ROW_H;
                 ctx.strokeStyle = THEME.lightBorder;
+                ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.moveTo(48, y - 4);
-                ctx.lineTo(1192, y - 4);
+                ctx.moveTo(48, y - 2);
+                ctx.lineTo(1192, y - 2);
                 ctx.stroke();
             });
 
             y += 14;
         });
 
+        // Footer rule
+        ctx.fillStyle = THEME.lightBorder;
+        ctx.fillRect(48, 1682, 1144, 1.5);
         ctx.fillStyle = THEME.muted;
-        ctx.font = 'italic 16px Arial, sans-serif';
+        ctx.font = '14px Arial, sans-serif';
+        ctx.fillText(`${BRAND.name} Clinical Summary  •  ${BRAND.website}`, 48, 1712);
+        ctx.fillStyle = THEME.primary;
+        ctx.font = 'bold 15px Arial, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(`Page ${pageNum}/${totalPages}`, 1192, 1710);
+        ctx.fillText(`Page ${pageNum} / ${totalPages}`, 1192, 1712);
         ctx.textAlign = 'left';
 
         pageCanvases.push(canvas);
     });
 
     // ==============================================================
-    // FORMAL CLINICAL LAB REPORT SHEETS (Tata 1mg Pages 9–35 Layout)
+    // FORMAL CLINICAL LAB REPORT SHEETS
     // ==============================================================
     const drawFormalLabHeader = (ctx, groupSampleType, departmentName) => {
+        // Top Dual Accent Line
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(0, 0, 960, 6);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(960, 0, 280, 6);
+
         // Top Brand Header
         drawLogoTile(ctx, activeLogo, 48, 28, 108, 66);
-        ctx.fillStyle = THEME.black;
+        ctx.fillStyle = THEME.primary;
         ctx.font = 'bold 34px Arial, sans-serif';
         ctx.fillText(`${BRAND.name} `, 170, 72);
         const dwW = ctx.measureText(`${BRAND.name} `).width;
-        ctx.fillStyle = THEME.primary;
+        ctx.fillStyle = THEME.secondary;
         ctx.fillText('| Labs', 170 + dwW, 72);
 
         ctx.fillStyle = THEME.black;
@@ -1288,52 +1537,61 @@ const generateSmartReportPdfBlob = async (reportData) => {
 
         // Right NABL Seal + Trust Stats
         fillRoundRect(ctx, 790, 32, 106, 106, 53, THEME.primaryTint);
-        strokeRoundRect(ctx, 790, 32, 106, 106, 53, THEME.primary, 2);
+        strokeRoundRect(ctx, 790, 32, 106, 106, 53, THEME.primary, 2.5);
+        strokeRoundRect(ctx, 797, 39, 92, 92, 46, THEME.secondary, 1.2);
         ctx.fillStyle = THEME.primary;
         ctx.font = 'bold 14px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('NABL', 843, 72);
         ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 12px Arial, sans-serif';
+        ctx.font = 'bold 11px Arial, sans-serif';
         ctx.fillText(reportData.nablNumber || 'ACCREDITED', 843, 94);
-        ctx.fillStyle = THEME.muted;
-        ctx.font = '10px Arial, sans-serif';
+        ctx.fillStyle = THEME.secondary;
+        ctx.font = 'bold 10px Arial, sans-serif';
         ctx.fillText('CERTIFIED', 843, 112);
         ctx.textAlign = 'left';
 
-        ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.fillText('Trusted Care Brand', 970, 56);
+        ctx.fillStyle = THEME.secondary;
+        ctx.font = 'bold 17px Arial, sans-serif';
+        ctx.fillText('Trusted Care Brand', 964, 56);
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText('100% Verified Reports', 970, 86);
-        ctx.fillText('Automated LIMS Lab', 970, 112);
+        ctx.fillText('✓ 100% Verified Reports', 964, 86);
+        ctx.fillText('✓ Automated LIMS Lab', 964, 112);
 
-        // PO / Order No + Barcode row
+        // Order No + Barcode row
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText(`Order No : ${bookingId}`, 52, 224);
+        ctx.fillText(`Order No : `, 52, 224);
+        ctx.fillStyle = THEME.primary;
+        ctx.fillText(`${bookingId}`, 136, 224);
         drawBarcodeOnCanvas(ctx, reportData.barcode || bookingId, 760, 198, 430, 36);
 
-        // Double-Bordered Patient & Specimen Metadata Box
-        ctx.strokeStyle = THEME.black;
-        ctx.lineWidth = 2.4;
-        ctx.strokeRect(48, 240, 1144, 152);
+        // Structured Rounded Patient & Specimen Metadata Box
+        fillRoundRect(ctx, 48, 240, 1144, 152, 10, THEME.surface);
+        strokeRoundRect(ctx, 48, 240, 1144, 152, 10, THEME.dark, 2);
+        ctx.strokeStyle = THEME.border;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(602, 252);
+        ctx.lineTo(602, 380);
+        ctx.stroke();
 
         const metaLeft = [
             ['Customer Name', patient.name || 'Patient'],
-            ['Age/Gender', `${patient.age || '--'}Y / ${patient.gender || '--'}`],
+            ['Age / Gender', `${patient.age || '--'}Y / ${patient.gender || '--'}`],
             ['Lab Visit ID', bookingId],
             ['Barcode ID', reportData.barcode || bookingId],
             ['Sample Type', groupSampleType || reportData.sampleType || 'Blood']
         ];
         let my = 268;
         metaLeft.forEach(([k, v]) => {
+            ctx.fillStyle = THEME.muted;
+            ctx.font = '15px Arial, sans-serif';
+            ctx.fillText(k, 64, my);
             ctx.fillStyle = THEME.black;
-            ctx.font = '16px Arial, sans-serif';
-            ctx.fillText(k, 62, my);
             ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.fillText(`:  ${v}`, 260, my);
+            ctx.fillText(`:  ${v}`, 248, my);
             my += 27;
         });
 
@@ -1345,56 +1603,53 @@ const generateSmartReportPdfBlob = async (reportData) => {
             ['Report Status', 'Final Report']
         ];
         let rmy = 268;
-        metaRight.forEach(([k, v]) => {
-            ctx.fillStyle = THEME.black;
-            ctx.font = '16px Arial, sans-serif';
+        metaRight.forEach(([k, v], idx) => {
+            ctx.fillStyle = THEME.muted;
+            ctx.font = '15px Arial, sans-serif';
             ctx.fillText(k, 624, rmy);
+            ctx.fillStyle = idx === 4 ? THEME.normalGreen : THEME.black;
             ctx.font = 'bold 16px Arial, sans-serif';
-            ctx.fillText(`:  ${String(v).slice(0, 30)}`, 816, rmy);
+            ctx.fillText(`:  ${String(v).slice(0, 30)}`, 806, rmy);
             rmy += 27;
         });
 
         // Centered Department Heading + Panel Box
-        ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 21px Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(
-            String(departmentName || 'PATHOLOGY').toUpperCase(),
-            620,
-            432
-        );
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(360, 424, 90, 3);
+        ctx.fillRect(790, 424, 90, 3);
 
-        ctx.strokeStyle = THEME.black;
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(48, 446, 1144, 42);
+        ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(departmentName || 'PATHOLOGY').toUpperCase(), 620, 432);
+
+        fillRoundRect(ctx, 48, 446, 1144, 42, 8, THEME.primaryLight);
+        strokeRoundRect(ctx, 48, 446, 1144, 42, 8, THEME.primaryBorder, 1.5);
         ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 19px Arial, sans-serif';
+        ctx.font = 'bold 18px Arial, sans-serif';
         ctx.fillText(
             String(allTestNames || 'DIAGNOSTIC PANEL').toUpperCase().slice(0, 72),
             620,
-            474
+            473
         );
         ctx.textAlign = 'left';
 
         // 5-Column Formal Table Header
-        ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.fillText('Test Name', 48, 524);
-        ctx.fillText('Result', 418, 524);
-        ctx.fillText('Unit', 590, 524);
-        ctx.fillText('Bio. Ref. Interval', 720, 524);
-        ctx.fillText('Method', 964, 524);
+        fillRoundRect(ctx, 48, 498, 1144, 42, 8, THEME.primary);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(48, 537, 1144, 3);
 
-        ctx.strokeStyle = THEME.primary;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(48, 536);
-        ctx.lineTo(1192, 536);
-        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText('TEST NAME', 64, 525);
+        ctx.fillText('RESULT', 418, 525);
+        ctx.fillText('UNIT', 590, 525);
+        ctx.fillText('BIO. REF. INTERVAL', 720, 525);
+        ctx.fillText('METHOD', 964, 525);
 
         // Subtle Center Watermark
         ctx.save();
-        ctx.fillStyle = 'rgba(61, 63, 150, 0.05)';
+        ctx.fillStyle = 'rgba(61, 63, 150, 0.045)';
         ctx.font = 'bold 92px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(BRAND.name, 620, 960);
@@ -1402,33 +1657,41 @@ const generateSmartReportPdfBlob = async (reportData) => {
     };
 
     const drawFormalLabFooter = (ctx, pageNum) => {
-        // Bottom QR + Address + Pathologist Signature + Digital Copy QR
-        drawQrBlock(ctx, siteQrImg, `${BRAND.websiteUrl}/nabl`, 48, 1468, 108);
+        ctx.strokeStyle = THEME.lightBorder;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(48, 1438);
+        ctx.lineTo(1192, 1438);
+        ctx.stroke();
+
+        // NABL QR
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 11px Arial, sans-serif';
-        ctx.fillText('NABL certificate', 52, 1460);
+        ctx.fillText('NABL Certificate', 52, 1460);
+        strokeRoundRect(ctx, 48, 1468, 112, 112, 8, THEME.lightBorder, 1.2);
+        drawQrBlock(ctx, siteQrImg, `${BRAND.websiteUrl}/nabl`, 50, 1470, 108);
 
         ctx.fillStyle = THEME.muted;
-        ctx.font = '15px Arial, sans-serif';
-        ctx.fillText('This test has been performed at', 240, 1492);
+        ctx.font = '14px Arial, sans-serif';
+        ctx.fillText('This test has been performed at', 228, 1492);
         ctx.fillStyle = THEME.primary;
-        ctx.font = 'bold 20px Arial, sans-serif';
-        ctx.fillText(labName.toUpperCase(), 240, 1520);
+        ctx.font = 'bold 19px Arial, sans-serif';
+        ctx.fillText(labName.toUpperCase(), 228, 1520);
         ctx.fillStyle = THEME.text;
-        ctx.font = '15px Arial, sans-serif';
+        ctx.font = '14px Arial, sans-serif';
         const addrLines = wrapCanvasText(
             ctx,
             reportData.labAddress || `${BRAND.name} Diagnostics Lab`,
-            360
+            380
         ).slice(0, 2);
-        addrLines.forEach((ln, idx) => ctx.fillText(ln, 240, 1546 + idx * 20));
+        addrLines.forEach((ln, idx) => ctx.fillText(ln, 228, 1546 + idx * 20));
 
-        // Pathologist Signature
+        // Pathologist Signature + Verified Pill
         if (sigImg) {
             ctx.drawImage(sigImg, 670, 1446, 160, 62);
         } else {
-            ctx.strokeStyle = THEME.black;
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = THEME.primaryDark;
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
             ctx.moveTo(680, 1496);
             ctx.quadraticCurveTo(710, 1460, 735, 1492);
@@ -1437,34 +1700,49 @@ const generateSmartReportPdfBlob = async (reportData) => {
         }
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText('Consultant Pathologist', 670, 1532);
+        ctx.fillText('Consultant Pathologist', 670, 1530);
         ctx.fillStyle = THEME.muted;
         ctx.font = '13px Arial, sans-serif';
-        ctx.fillText('MBBS, MD (Pathology)', 670, 1552);
+        ctx.fillText('MBBS, MD (Pathology)', 670, 1549);
+
+        fillRoundRect(ctx, 670, 1558, 168, 22, 11, THEME.primaryLight);
+        ctx.fillStyle = THEME.primary;
+        ctx.font = 'bold 11px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✓ DIGITALLY VERIFIED', 754, 1573);
+        ctx.textAlign = 'left';
 
         // Right QR for Digital Copy
         ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 14px Arial, sans-serif';
+        ctx.font = 'bold 13px Arial, sans-serif';
         ctx.fillText('Scan for digital copy', 1054, 1460);
-        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 1072, 1468, 108);
+        strokeRoundRect(ctx, 1070, 1468, 112, 112, 8, THEME.lightBorder, 1.2);
+        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 1072, 1470, 108);
 
-        ctx.fillStyle = THEME.muted;
-        ctx.font = 'bold 14px Arial, sans-serif';
-        ctx.fillText('* The parameters marked outside interval are highlighted in bold.', 166, 1618);
+        ctx.fillStyle = THEME.secondary;
+        ctx.font = 'bold 13px Arial, sans-serif';
+        ctx.fillText(
+            '* Parameters outside biological reference interval are highlighted in red and bold.',
+            174,
+            1620
+        );
 
         ctx.fillStyle = THEME.black;
+        ctx.font = 'bold 15px Arial, sans-serif';
         ctx.textAlign = 'right';
         ctx.fillText(`Page ${pageNum} of ${totalPages}`, 1192, 1626);
         ctx.textAlign = 'left';
 
-        // Bottom Indigo Footer Strip
+        // Bottom Dual-Tone Strip
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(0, 1650, 1240, 6);
         ctx.fillStyle = THEME.primary;
         ctx.fillRect(0, 1656, 1240, 98);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 20px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`—  ${BRAND.name} State of the Art Diagnostics  —`, 620, 1696);
-        ctx.font = '16px Arial, sans-serif';
+        ctx.font = '15px Arial, sans-serif';
         ctx.fillStyle = '#e0e7ff';
         ctx.fillText(
             `Visit ${BRAND.website}  •  Accurate Lab Reports  •  Diabetes & Preventive Care`,
@@ -1486,19 +1764,39 @@ const generateSmartReportPdfBlob = async (reportData) => {
 
         let y = DETAIL_START_Y;
         chunks.forEach(({ group, paramsSlice, showComment }) => {
+            const hasGroupAbnormal = paramsSlice.some((p) => p.isAbnormal);
+            fillRoundRect(ctx, 48, y - 24, 6, 28, 3, hasGroupAbnormal ? THEME.secondary : THEME.primary);
             ctx.fillStyle = THEME.black;
             ctx.font = 'bold 19px Arial, sans-serif';
-            ctx.fillText(group.testName || 'Laboratory Test', 48, y);
+            ctx.fillText(group.testName || 'Laboratory Test', 64, y - 3);
             y += DETAIL_GROUP_TITLE_H;
 
-            paramsSlice.forEach((param) => {
-                ctx.fillStyle = THEME.black;
-                ctx.font = '17px Arial, sans-serif';
-                ctx.fillText(String(param.name || '').slice(0, 34), 48, y);
+            paramsSlice.forEach((param, pIdx) => {
+                const isBad = Boolean(param.isAbnormal);
+                if (isBad) {
+                    ctx.fillStyle = THEME.secondaryLight;
+                    ctx.fillRect(48, y - 30, 1144, DETAIL_ROW_H - 4);
+                    ctx.fillStyle = THEME.secondary;
+                    ctx.fillRect(48, y - 30, 4, DETAIL_ROW_H - 4);
+                } else if (pIdx % 2 === 1) {
+                    ctx.fillStyle = THEME.surface;
+                    ctx.fillRect(48, y - 30, 1144, DETAIL_ROW_H - 4);
+                }
 
-                ctx.fillStyle = param.isAbnormal ? THEME.alertText : THEME.black;
-                ctx.font = `${param.isAbnormal ? 'bold' : ''} 18px Arial, sans-serif`.trim();
-                ctx.fillText(String(param.value ?? '---'), 418, y);
+                ctx.fillStyle = isBad ? THEME.black : THEME.text;
+                ctx.font = `${isBad ? 'bold ' : ''}17px Arial, sans-serif`.trim();
+                ctx.fillText(String(param.name || '').slice(0, 34), 64, y);
+
+                ctx.fillStyle = isBad ? THEME.secondary : THEME.black;
+                ctx.font = `${isBad ? 'bold ' : ''}18px Arial, sans-serif`.trim();
+                const flagMarker = isBad
+                    ? param.flag === 'High'
+                        ? '  [H]'
+                        : param.flag === 'Low'
+                            ? '  [L]'
+                            : '  [!]'
+                    : '';
+                ctx.fillText(`${param.value ?? '---'}${flagMarker}`, 418, y);
 
                 ctx.fillStyle = THEME.black;
                 ctx.font = '16px Arial, sans-serif';
@@ -1508,7 +1806,7 @@ const generateSmartReportPdfBlob = async (reportData) => {
                     param.minRef || param.maxRef ? `${param.minRef || '--'} - ${param.maxRef || '--'}` : 'N/A';
                 ctx.fillText(refStr, 720, y);
 
-                ctx.fillStyle = THEME.text;
+                ctx.fillStyle = THEME.muted;
                 ctx.font = '15px Arial, sans-serif';
                 ctx.fillText(String(param.method || 'Automated').slice(0, 22), 964, y);
 
@@ -1516,14 +1814,30 @@ const generateSmartReportPdfBlob = async (reportData) => {
             });
 
             if (showComment && group.interpretation) {
-                ctx.fillStyle = THEME.black;
-                ctx.font = 'bold 17px Arial, sans-serif';
-                ctx.fillText('Comment:', 48, y + 8);
+                ctx.font = '15px Arial, sans-serif';
+                const cLines = wrapCanvasText(ctx, group.interpretation, 1100).slice(0, 3);
+                const boxH = 48 + cLines.length * 22;
+
+                fillRoundRect(ctx, 48, y - 8, 1144, boxH, 10, THEME.surface);
+                strokeRoundRect(ctx, 48, y - 8, 1144, boxH, 10, THEME.lightBorder, 1.2);
+                fillRoundRect(
+                    ctx,
+                    48,
+                    y - 8,
+                    6,
+                    boxH,
+                    3,
+                    hasGroupAbnormal ? THEME.secondary : THEME.primary
+                );
+
+                ctx.fillStyle = hasGroupAbnormal ? THEME.secondary : THEME.primary;
+                ctx.font = 'bold 15px Arial, sans-serif';
+                ctx.fillText('CLINICAL INTERPRETATION', 68, y + 18);
+
                 ctx.font = '15px Arial, sans-serif';
                 ctx.fillStyle = THEME.text;
-                const cLines = wrapCanvasText(ctx, group.interpretation, 1130).slice(0, 3);
-                cLines.forEach((ln, idx) => ctx.fillText(ln, 48, y + 36 + idx * 22));
-                y += 46 + cLines.length * 22;
+                cLines.forEach((ln, idx) => ctx.fillText(ln, 68, y + 44 + idx * 22));
+                y += boxH + 18;
             } else {
                 y += 22;
             }
@@ -1539,13 +1853,19 @@ const generateSmartReportPdfBlob = async (reportData) => {
     {
         const { canvas, ctx } = createA4Canvas();
 
+        // Top Dual Accent Line
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(0, 0, 960, 6);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(960, 0, 280, 6);
+
         // Top Header
         drawLogoTile(ctx, activeLogo, 48, 32, 108, 68);
-        ctx.fillStyle = THEME.black;
+        ctx.fillStyle = THEME.primary;
         ctx.font = 'bold 34px Arial, sans-serif';
         ctx.fillText(`${BRAND.name} `, 170, 76);
         const dwW = ctx.measureText(`${BRAND.name} `).width;
-        ctx.fillStyle = THEME.primary;
+        ctx.fillStyle = THEME.secondary;
         ctx.fillText('| Labs', 170 + dwW, 76);
 
         ctx.fillStyle = THEME.primary;
@@ -1554,53 +1874,89 @@ const generateSmartReportPdfBlob = async (reportData) => {
         ctx.fillText(BRAND.website, 1192, 74);
         ctx.textAlign = 'left';
 
-        // Banner Title
-        ctx.fillStyle = THEME.primary;
-        ctx.fillRect(180, 146, 880, 8);
+        // Banner Title with Dual-Tone Bars
+        fillRoundRect(ctx, 180, 146, 640, 7, 3.5, THEME.primary);
+        fillRoundRect(ctx, 830, 146, 230, 7, 3.5, THEME.secondary);
+
         ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 34px Arial, sans-serif';
+        ctx.font = 'bold 33px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('ENSURING ACCURACY IN EVERY SINGLE REPORT', 620, 198);
-        ctx.fillStyle = THEME.primary;
-        ctx.fillRect(180, 218, 880, 8);
+
+        fillRoundRect(ctx, 180, 216, 230, 7, 3.5, THEME.secondary);
+        fillRoundRect(ctx, 420, 216, 640, 7, 3.5, THEME.primary);
 
         ctx.fillStyle = THEME.dark;
-        ctx.font = 'bold 22px Arial, sans-serif';
-        ctx.fillText('Following a 3-step clinical review process:', 620, 276);
+        ctx.font = 'bold 21px Arial, sans-serif';
+        ctx.fillText('Following a 3-step clinical review process:', 620, 272);
         ctx.textAlign = 'left';
 
         // 3-Step Review Cards
         const steps = [
-            ['1. Precision Analysis', 'Advanced automated systems analyze samples with calibrated precision.'],
-            ['2. Technical Review', 'Experienced lab technicians conduct comprehensive quality checks.'],
-            ['3. Doctor Sign-off', 'Each report undergoes medical scrutiny & validation by a pathologist.']
+            ['Precision Analysis', 'Advanced automated systems analyze samples with calibrated precision.', false],
+            ['Technical Review', 'Experienced lab technicians conduct comprehensive quality checks.', true],
+            ['Doctor Sign-off', 'Each report undergoes medical scrutiny & validation by a pathologist.', false]
         ];
-        steps.forEach(([title, desc], idx) => {
+        steps.forEach(([title, desc, isRed], idx) => {
             const sx = 48 + idx * 390;
-            fillRoundRect(ctx, sx, 304, 364, 152, 16, THEME.primaryTint);
-            strokeRoundRect(ctx, sx, 304, 364, 152, 16, THEME.primaryBorder, 1.5);
-            ctx.fillStyle = THEME.primary;
+            fillShadowRoundRect(
+                ctx,
+                sx,
+                302,
+                364,
+                154,
+                16,
+                isRed ? THEME.secondaryLight : THEME.primaryTint,
+                'rgba(15, 23, 42, 0.06)',
+                14,
+                4
+            );
+            strokeRoundRect(
+                ctx,
+                sx,
+                302,
+                364,
+                154,
+                16,
+                isRed ? THEME.secondaryBorder : THEME.primaryBorder,
+                1.5
+            );
+
+            ctx.beginPath();
+            ctx.arc(sx + 38, 338, 17, 0, Math.PI * 2);
+            ctx.fillStyle = isRed ? THEME.secondary : THEME.primary;
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(idx + 1), sx + 38, 344);
+            ctx.textAlign = 'left';
+
+            ctx.fillStyle = isRed ? THEME.secondaryDark : THEME.primary;
             ctx.font = 'bold 19px Arial, sans-serif';
-            ctx.fillText(title, sx + 22, 344);
+            ctx.fillText(title, sx + 66, 344);
+
             ctx.fillStyle = THEME.text;
-            ctx.font = '16px Arial, sans-serif';
+            ctx.font = '15px Arial, sans-serif';
             wrapCanvasText(ctx, desc, 320).slice(0, 3).forEach((ln, lIdx) => {
-                ctx.fillText(ln, sx + 22, 378 + lIdx * 24);
+                ctx.fillText(ln, sx + 22, 380 + lIdx * 23);
             });
         });
 
         // Specimen & Vial Audit Strip
         ctx.fillStyle = THEME.black;
         ctx.font = 'bold 22px Arial, sans-serif';
-        ctx.fillText('Specimen & Vial Audit', 48, 512);
+        ctx.fillText('Specimen & Vial Audit', 48, 510);
 
-        let vy = 534;
+        let vy = 530;
         fillRoundRect(ctx, 48, vy, 1144, 42, 8, THEME.primary);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(48, vy + 39, 1144, 3);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText('TEST / SPECIMEN', 68, vy + 27);
-        ctx.fillText('VIAL / TUBE TYPE', 580, vy + 27);
-        ctx.fillText('QUANTITY', 920, vy + 27);
+        ctx.fillText('TEST / SPECIMEN', 68, vy + 26);
+        ctx.fillText('VIAL / TUBE TYPE', 580, vy + 26);
+        ctx.fillText('QUANTITY', 920, vy + 26);
         vy += 48;
 
         const sampleRows =
@@ -1622,7 +1978,8 @@ const generateSmartReportPdfBlob = async (reportData) => {
             ctx.fillText(String(s.nameOfTest || 'Sample').slice(0, 42), 68, vy + 29);
             ctx.fillStyle = THEME.primary;
             ctx.fillText(String(s.Vial || '---').slice(0, 28), 580, vy + 29);
-            ctx.fillStyle = THEME.text;
+            ctx.fillStyle = THEME.secondaryDark;
+            ctx.font = 'bold 15px Arial, sans-serif';
             ctx.fillText(String(s.sampleQuantity || '---'), 920, vy + 29);
             vy += 52;
         });
@@ -1636,45 +1993,53 @@ const generateSmartReportPdfBlob = async (reportData) => {
         ctx.textAlign = 'left';
 
         const pillars = [
-            ['Stringent quality control', 'Measures meeting international norms & NABL guidelines'],
-            ['Cutting-edge technology', 'Calibrated & well-maintained automated analyzers'],
-            ['Experienced lab staff', 'Qualified pathologists & certified technicians'],
-            ['Verified test procedures', 'Standardized protocols following CLSI guidelines'],
-            ['External assessments', 'Regular third-party proficiency assessments'],
-            ['Trained phlebotomists', 'Safe, hygienic sample collection & handling']
+            ['Stringent quality control', 'Measures meeting international norms & NABL guidelines', false],
+            ['Cutting-edge technology', 'Calibrated & well-maintained automated analyzers', true],
+            ['Experienced lab staff', 'Qualified pathologists & certified technicians', false],
+            ['Verified test procedures', 'Standardized protocols following CLSI guidelines', true],
+            ['External assessments', 'Regular third-party proficiency assessments', false],
+            ['Trained phlebotomists', 'Safe, hygienic sample collection & handling', true]
         ];
-        pillars.forEach(([pt, pd], idx) => {
+        pillars.forEach(([pt, pd, isRed], idx) => {
             const col = idx % 3;
             const row = Math.floor(idx / 3);
             const px = 48 + col * 390;
-            const py = qStartY + 28 + row * 116;
-            fillRoundRect(ctx, px, py, 364, 98, 12, THEME.surface);
+            const py = qStartY + 26 + row * 114;
+            fillShadowRoundRect(ctx, px, py, 364, 98, 12, '#ffffff', 'rgba(15, 23, 42, 0.05)', 12, 3);
             strokeRoundRect(ctx, px, py, 364, 98, 12, THEME.lightBorder, 1.2);
-            ctx.fillStyle = THEME.primary;
+            fillRoundRect(ctx, px + 14, py + 22, 5, 22, 2.5, isRed ? THEME.secondary : THEME.primary);
+
+            ctx.fillStyle = isRed ? THEME.secondaryDark : THEME.primary;
             ctx.font = 'bold 17px Arial, sans-serif';
-            ctx.fillText(pt, px + 18, py + 32);
+            ctx.fillText(pt, px + 28, py + 38);
             ctx.fillStyle = THEME.text;
             ctx.font = '14px Arial, sans-serif';
-            wrapCanvasText(ctx, pd, 328).slice(0, 2).forEach((ln, lIdx) => {
-                ctx.fillText(ln, px + 18, py + 60 + lIdx * 20);
+            wrapCanvasText(ctx, pd, 322).slice(0, 2).forEach((ln, lIdx) => {
+                ctx.fillText(ln, px + 18, py + 64 + lIdx * 19);
             });
         });
 
-        // End of Report + Official Disclaimer Box (Tata 1mg Page 35 style)
-        const endY = qStartY + 286;
+        // End of Report + Official Disclaimer Box
+        const endY = qStartY + 282;
+        ctx.fillStyle = THEME.primary;
+        ctx.fillRect(48, endY - 7, 410, 2);
+        ctx.fillStyle = THEME.secondary;
+        ctx.fillRect(782, endY - 7, 410, 2);
+
         ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 22px Arial, sans-serif';
+        ctx.font = 'bold 21px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('*** End Of Report ***', 620, endY);
         ctx.textAlign = 'left';
 
-        const discY = endY + 22;
-        ctx.strokeStyle = THEME.black;
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(48, discY, 1144, 240);
-        ctx.fillStyle = THEME.black;
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText('Disclaimer:', 64, discY + 28);
+        const discY = endY + 20;
+        fillRoundRect(ctx, 48, discY, 1144, 240, 12, THEME.surface);
+        strokeRoundRect(ctx, 48, discY, 1144, 240, 12, THEME.border, 1.4);
+        fillRoundRect(ctx, 48, discY, 7, 240, 3.5, THEME.secondary);
+
+        ctx.fillStyle = THEME.secondary;
+        ctx.font = 'bold 15px Arial, sans-serif';
+        ctx.fillText('IMPORTANT CLINICAL DISCLAIMER:', 70, discY + 28);
 
         const disclaimers = [
             `1. The reported results are for diagnostic review and must be clinically correlated by your physician. Contact: ${BRAND.supportEmail}.`,
@@ -1684,28 +2049,32 @@ const generateSmartReportPdfBlob = async (reportData) => {
             '5. Samples may be used for internal quality control & verification within the testing scope of the laboratory.',
             '6. This report is intended for medical diagnosis and follow-up care only, not for medico-legal proceedings.'
         ];
-        ctx.font = '14px Arial, sans-serif';
+        ctx.font = '13.5px Arial, sans-serif';
         ctx.fillStyle = THEME.text;
-        let dLineY = discY + 54;
+        let dLineY = discY + 52;
         disclaimers.forEach((d) => {
-            wrapCanvasText(ctx, d, 1112).forEach((ln) => {
-                ctx.fillText(ln, 64, dLineY);
-                dLineY += 22;
+            wrapCanvasText(ctx, d, 1102).forEach((ln) => {
+                ctx.fillText(ln, 70, dLineY);
+                dLineY += 21;
             });
-            dLineY += 4;
+            dLineY += 3;
         });
 
         // Care Contact Footer
-        fillRoundRect(ctx, 48, 1528, 1144, 96, 16, THEME.primary);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 22px Arial, sans-serif';
-        ctx.fillText(`Have concerns regarding the report? Visit ${BRAND.website}`, 80, 1572);
-        ctx.fillStyle = '#e0e7ff';
-        ctx.font = '16px Arial, sans-serif';
-        ctx.fillText(`Email: ${BRAND.supportEmail}  •  Lab: ${labName}`, 80, 1602);
-        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 1084, 1536, 80);
+        fillShadowRoundRect(ctx, 48, 1528, 1144, 98, 18, THEME.primary, 'rgba(61, 63, 150, 0.2)', 16, 6);
+        fillRoundRect(ctx, 48, 1528, 10, 98, 5, THEME.secondary);
 
-        ctx.fillStyle = THEME.muted;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 21px Arial, sans-serif';
+        ctx.fillText(`Have concerns regarding the report? Visit ${BRAND.website}`, 82, 1570);
+        ctx.fillStyle = '#e0e7ff';
+        ctx.font = '15px Arial, sans-serif';
+        ctx.fillText(`Email: ${BRAND.supportEmail}  •  Lab: ${labName}`, 82, 1600);
+
+        fillRoundRect(ctx, 1082, 1536, 82, 82, 10, '#ffffff');
+        drawQrBlock(ctx, siteQrImg, BRAND.websiteUrl, 1086, 1540, 74);
+
+        ctx.fillStyle = THEME.primary;
         ctx.font = 'bold 15px Arial, sans-serif';
         ctx.textAlign = 'right';
         ctx.fillText(`Page ${totalPages} of ${totalPages}`, 1192, 1712);
@@ -2449,13 +2818,18 @@ export default function GenerateReport({
                 {/* --- HEADER --- */}
                 <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[#3d3f96] text-white flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#3d3f96] text-white flex items-center justify-center shrink-0 ring-2 ring-red-600/30">
                             <Sparkles size={20} />
                         </div>
                         <div>
-                            <h3 className="text-base font-black text-slate-900">
-                                {BRAND.name} Smart Report 3.0 — LIMS Builder
-                            </h3>
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-base font-black text-slate-900">
+                                    {BRAND.name} Smart Report 3.0
+                                </h3>
+                                <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black tracking-wide">
+                                    LIMS
+                                </span>
+                            </div>
                             <p className="text-[11px] text-slate-500">
                                 Order: <strong className="text-slate-700">{orderId}</strong> • Detected Gender:{' '}
                                 <strong className="text-[#3d3f96]">{detectedGender}</strong>
@@ -2510,7 +2884,7 @@ export default function GenerateReport({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                         >
                             <X size={18} />
                         </button>
@@ -2550,7 +2924,7 @@ export default function GenerateReport({
                                     <a
                                         href={previewPdfUrl}
                                         download={compiledPdfFile?.name || 'Diabeteswala-Report.pdf'}
-                                        className="px-3 py-1.5 rounded-lg bg-[#3d3f96] text-white text-xs font-bold flex items-center gap-1.5"
+                                        className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5"
                                     >
                                         <Download size={13} />
                                         Download PDF
@@ -2684,11 +3058,13 @@ export default function GenerateReport({
                                             </div>
                                             <div className="text-[11px] text-slate-600">
                                                 Evaluated {reportSummaryData.keyParametersSummary?.length || 0} parameters •{' '}
-                                                {
-                                                    (reportSummaryData.keyParametersSummary || []).filter((k) => k.isAbnormal)
-                                                        .length
-                                                }{' '}
-                                                flagged Concern
+                                                <span className="text-red-600 font-bold">
+                                                    {
+                                                        (reportSummaryData.keyParametersSummary || []).filter((k) => k.isAbnormal)
+                                                            .length
+                                                    }{' '}
+                                                    flagged Concern
+                                                </span>
                                             </div>
                                         </div>
                                     </div>
@@ -2706,7 +3082,7 @@ export default function GenerateReport({
                                             <a
                                                 href={previewPdfUrl}
                                                 download={compiledPdfFile?.name || 'Diabeteswala-Report.pdf'}
-                                                className="px-3 py-1.5 rounded-xl bg-[#3d3f96] text-white text-xs font-bold flex items-center gap-1.5"
+                                                className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5"
                                             >
                                                 <Download size={13} />
                                                 Download
@@ -2735,7 +3111,7 @@ export default function GenerateReport({
                                                         <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[#3d3f96] text-[10px] font-bold">
                                                             {group.mainCategory} • {group.category}
                                                         </span>
-                                                        <span className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200 text-purple-700 text-[10px] font-bold">
+                                                        <span className="px-2 py-0.5 rounded-md bg-red-50 border border-red-200 text-red-600 text-[10px] font-bold">
                                                             Sample: {group.sampleType}
                                                         </span>
                                                     </div>
@@ -2788,7 +3164,7 @@ export default function GenerateReport({
                                                             return (
                                                                 <tr
                                                                     key={pIdx}
-                                                                    className={abnormal ? 'bg-rose-50/40' : 'hover:bg-slate-50/60'}
+                                                                    className={abnormal ? 'bg-red-50/50' : 'hover:bg-slate-50/60'}
                                                                 >
                                                                     <td className="py-2 px-3">
                                                                         {param.isCustom ? (
@@ -2802,7 +3178,7 @@ export default function GenerateReport({
                                                                                     }
                                                                                     className="w-full px-2 py-1 rounded-lg border border-indigo-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#3d3f96]"
                                                                                 />
-                                                                                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 shrink-0">
+                                                                                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-red-100 text-red-600 shrink-0">
                                                                                     Custom
                                                                                 </span>
                                                                             </div>
@@ -2821,14 +3197,14 @@ export default function GenerateReport({
                                                                                     handleParamChange(gIdx, pIdx, 'value', e.target.value)
                                                                                 }
                                                                                 className={`w-full px-2 py-1.5 rounded-lg border text-xs font-black focus:outline-none ${abnormal
-                                                                                    ? 'border-rose-400 bg-rose-50 text-rose-700'
+                                                                                    ? 'border-red-500 bg-red-50 text-red-600'
                                                                                     : 'border-slate-200 bg-white text-slate-900 focus:border-[#3d3f96]'
                                                                                     }`}
                                                                             />
                                                                             {abnormal && (
                                                                                 <AlertTriangle
                                                                                     size={14}
-                                                                                    className="text-rose-600 shrink-0"
+                                                                                    className="text-red-600 shrink-0"
                                                                                     title="Outside reference interval"
                                                                                 />
                                                                             )}
@@ -2879,7 +3255,7 @@ export default function GenerateReport({
                                                                             <button
                                                                                 type="button"
                                                                                 onClick={() => handleRemoveParamRow(gIdx, pIdx)}
-                                                                                className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                                                                                className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
                                                                             >
                                                                                 <Trash2 size={13} />
                                                                             </button>
@@ -2946,7 +3322,7 @@ export default function GenerateReport({
                                         type="button"
                                         disabled={compilingPdf || loadingForm}
                                         onClick={() => handleCompileAndUploadPdf({ uploadImmediately: false })}
-                                        className="px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[#3d3f96] font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                        className="px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                                     >
                                         {compilingPdf ? (
                                             <RefreshCw size={13} className="animate-spin" />

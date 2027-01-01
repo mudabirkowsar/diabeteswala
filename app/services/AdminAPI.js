@@ -375,8 +375,8 @@ const AdminAPI = {
     // 1. Admin: Create a new platform master health package
     // Accepts either the raw payload object or { type: "package", payload: { ... } }
     adminCreateMasterPackage: async (packageData) => {
-        const body = packageData.type && packageData.payload 
-            ? packageData 
+        const body = packageData.type && packageData.payload
+            ? packageData
             : { type: 'package', payload: packageData };
         const response = await authApi.post('/admin/lab/tests/create', body);
         return response.data;
@@ -1653,6 +1653,155 @@ const AdminAPI = {
     // id: Test MongoDB _id
     adminDeleteMasterTest: async (id) => {
         const response = await authApi.delete(`/admin/lab/tests/delete/test/${id}`);
+        return response.data;
+    },
+
+
+
+
+
+
+
+
+
+    // ==============================================================
+    // PART 1: SUBSCRIPTION CATEGORIES (/admin/subscriptions/categories)
+    // ==============================================================
+
+    // 1.1 Create a new subscription category
+    // payload: { name: 'Chronic Care', description?: '...', iconImage?: '...', isDiseaseSpecific?: true, displayOrder?: 1, isActive?: true }
+    adminCreateSubscriptionCategory: async (payload) => {
+        const response = await authApi.post('/admin/subscriptions/categories/create', payload);
+        return response.data;
+    },
+
+    // 1.2 Get subscription categories (Public Route)
+    // params: { all?: 'true', isActive?: 'true' | 'false', isDiseaseSpecific?: 'true' | 'false', search?: 'Elder' }
+    getSubscriptionCategories: async (params = {}) => {
+        const response = await publicApi.get('/admin/subscriptions/categories', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 1.3 Update an existing subscription category by ID
+    // id: Category MongoDB _id
+    // payload: { name?: '...', description?: '...', iconImage?: '...', isDiseaseSpecific?: boolean, displayOrder?: number, isActive?: boolean }
+    adminUpdateSubscriptionCategory: async (id, payload) => {
+        const response = await authApi.put(`/admin/subscriptions/categories/update/${id}`, payload);
+        return response.data;
+    },
+
+    // 1.4 Toggle category active / inactive status
+    // id: Category MongoDB _id
+    // payload: Optional { isActive: false } (if omitted, toggles automatically)
+    adminToggleSubscriptionCategoryStatus: async (id, payload = {}) => {
+        const response = await authApi.patch(`/admin/subscriptions/categories/toggle-status/${id}`, payload);
+        return response.data;
+    },
+
+    // 1.5 Delete a subscription category by ID
+    // id: Category MongoDB _id
+    adminDeleteSubscriptionCategory: async (id) => {
+        const response = await authApi.delete(`/admin/subscriptions/categories/delete/${id}`);
+        return response.data;
+    },
+
+
+    // ==============================================================
+    // PART 2: SUBSCRIPTION DISEASES (/admin/subscriptions/diseases)
+    // ==============================================================
+
+    // 2.1 Create a new subscription disease under a category
+    // payload: { categoryId: '...', name: 'Diabetes', description?: '...', iconImage?: '...', isActive?: true }
+    adminCreateSubscriptionDisease: async (payload) => {
+        const response = await authApi.post('/admin/subscriptions/diseases/create', payload);
+        return response.data;
+    },
+
+    // 2.2 Get subscription diseases (Public Route)
+    // params: { categoryId?: '...', all?: 'true', isActive?: 'true' | 'false', search?: 'Diabetes' }
+    getSubscriptionDiseases: async (params = {}) => {
+        const response = await publicApi.get('/admin/subscriptions/diseases', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 2.3 Update an existing subscription disease by ID
+    // id: Disease MongoDB _id
+    // payload: { name?: '...', description?: '...', iconImage?: '...', isActive?: boolean }
+    adminUpdateSubscriptionDisease: async (id, payload) => {
+        const response = await authApi.put(`/admin/subscriptions/diseases/update/${id}`, payload);
+        return response.data;
+    },
+
+    // 2.4 Toggle disease active / inactive status
+    // id: Disease MongoDB _id
+    // payload: Optional { isActive: false } (if omitted, toggles automatically)
+    adminToggleSubscriptionDiseaseStatus: async (id, payload = {}) => {
+        const response = await authApi.patch(`/admin/subscriptions/diseases/toggle-status/${id}`, payload);
+        return response.data;
+    },
+
+    // 2.5 Delete a subscription disease by ID (auto-pulls from linked plans)
+    // id: Disease MongoDB _id
+    adminDeleteSubscriptionDisease: async (id) => {
+        const response = await authApi.delete(`/admin/subscriptions/diseases/delete/${id}`);
+        return response.data;
+    },
+
+
+    // ==============================================================
+    // PART 3: SUBSCRIPTION PLANS (/admin/subscriptions)
+    // ==============================================================
+
+    // 3.1 Create a new subscription plan with benefits & quotas
+    // payload: { categoryId, diseaseIds?: [], name, validityInDays, price, description?, termsAndConditions?, features?: [], benefits: { unlimitedCodAccess, freeDoctorAppointmentsCount, freeClinicOOPDVisitCount, freeLabDeliveriesCount, freePharmacyDeliveriesCount, freeAmbulanceTripsCount }, isActive?: true }
+    adminCreateSubscriptionPlan: async (payload) => {
+        const config =
+            payload instanceof FormData
+                ? { headers: { 'Content-Type': 'multipart/form-data' } }
+                : {};
+        const response = await authApi.post('/admin/subscriptions/create', payload, config);
+        return response.data;
+    },
+
+
+
+    // 3.2 Get all subscription plans for Admin (supports category and status filters)
+    // params: { categoryId?: '...', isActive?: 'true' | 'false' }
+    adminGetAllSubscriptionPlans: async (params = {}) => {
+        const response = await authApi.get('/admin/subscriptions/list', {
+            params,
+        });
+        return response.data;
+    },
+
+    // 3.3 Update subscription plan details, pricing, validity, or quota benefits
+    // id: Plan MongoDB _id
+    // payload: { name?: '...', price?: 1799, validityInDays?: 120, benefits?: {...}, isActive?: true }
+    adminUpdateSubscriptionPlan: async (id, payload) => {
+        const config =
+            payload instanceof FormData
+                ? { headers: { 'Content-Type': 'multipart/form-data' } }
+                : {};
+        const response = await authApi.put(`/admin/subscriptions/update/${id}`, payload, config);
+        return response.data;
+    },
+
+    // 3.4 Toggle subscription plan active / inactive status
+    // id: Plan MongoDB _id
+    // payload: Optional { isActive: false } (if omitted, toggles automatically)
+    adminToggleSubscriptionPlanStatus: async (id, payload = {}) => {
+        const response = await authApi.patch(`/admin/subscriptions/toggle-status/${id}`, payload);
+        return response.data;
+    },
+
+    // 3.5 Permanently delete a subscription plan by ID
+    // id: Plan MongoDB _id
+    adminDeleteSubscriptionPlan: async (id) => {
+        const response = await authApi.delete(`/admin/subscriptions/delete/${id}`);
         return response.data;
     },
 }
