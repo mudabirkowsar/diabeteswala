@@ -20,32 +20,33 @@ import {
   Sparkles,
   CheckCircle2,
   ChevronRight,
+  Building2,
+  Activity,
+  Utensils,
+  Truck,
+  Tag,
 } from 'lucide-react';
 import UserAPI from '../../../services/UserAPI';
 
-// Exact color themes inspired by your reference design (Coral, Hot Pink, Cerulean Blue, Emerald)
+// Color themes inspired by your dark podium reference (Coral, Hot Pink, Cerulean Blue, Emerald)
 const TIER_THEMES = [
   {
     hex: '#f97848',
-    hoverHex: '#e86636',
     textClass: 'text-[#f97848]',
     lineBg: 'bg-[#f97848]',
   },
   {
     hex: '#f63b78',
-    hoverHex: '#e02864',
     textClass: 'text-[#f63b78]',
     lineBg: 'bg-[#f63b78]',
   },
   {
     hex: '#0992d6',
-    hoverHex: '#047db9',
     textClass: 'text-[#0992d6]',
     lineBg: 'bg-[#0992d6]',
   },
   {
     hex: '#10b981',
-    hoverHex: '#059669',
     textClass: 'text-[#10b981]',
     lineBg: 'bg-[#10b981]',
   },
@@ -60,6 +61,16 @@ function SubscriptionShowcase() {
   const [processingPlanId, setProcessingPlanId] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error' | 'auth', message: string }
+
+  // Safe image URL resolver for planImage / iconImage
+  const getImageSrc = (imgPath) => {
+    if (!imgPath) return null;
+    if (imgPath.startsWith('http://') || imgPath.startsWith('https://')) {
+      return imgPath;
+    }
+    const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL || '';
+    return `${baseUrl}${imgPath}`;
+  };
 
   // Load Razorpay Checkout script dynamically
   const loadRazorpayScript = () => {
@@ -123,7 +134,7 @@ function SubscriptionShowcase() {
     try {
       const buyRes = await UserAPI.buyUserSubscription({ planId: plan._id });
 
-      // Free plan auto-activation
+      // Free plan auto-activation (price <= 0)
       if (buyRes?.isFreePlan) {
         setFeedback({
           type: 'success',
@@ -219,37 +230,97 @@ function SubscriptionShowcase() {
     }
   };
 
-  // Build standardized 5-row checklist (Green Check for included, Red Cross for excluded)
+  // Helper to get max discount percentage for quick badge on card
+  const getMaxDiscount = (discounts = {}) => {
+    const values = Object.values(discounts).filter((v) => typeof v === 'number' && v > 0);
+    return values.length > 0 ? Math.max(...values) : 0;
+  };
+
+  // Build standardized checklist combining Free Counts + Discount Percentages
   const buildCardChecklist = (plan) => {
     const b = plan?.benefits || {};
+    const d = plan?.discountPercentages || {};
+
+    const docFree = b.freeDoctorAppointmentsCount ?? 0;
+    const opdFree = b.freeClinicOOPDVisitCount ?? b.freeClinicOPDVisitCount ?? 0;
+    const labFree = b.freeLabDeliveriesCount ?? 0;
+    const pharmFree = b.freePharmacyDeliveriesCount ?? 0;
+    const coachFree = b.freeDiabetecCoachCount ?? b.freeDiabeticCoachCount ?? 0;
+    const ambFree = b.freeAmbulanceTripsCount ?? 0;
+
+    const docDisc = d.doctorAppointment ?? 0;
+    const opdDisc = d.clinicOpd ?? 0;
+    const labDisc = Math.max(d.labTest ?? 0, d.labDelivery ?? 0);
+    const pharmDisc = Math.max(d.pharmacy ?? 0, d.food ?? 0);
+    const coachDisc = d.diabeticCoach ?? 0;
+    const ambDisc = d.ambulance ?? 0;
+
     return [
       {
-        included: (b.freeDoctorAppointmentsCount ?? 0) > 0,
+        included: docFree > 0 || docDisc > 0,
         label:
-          (b.freeDoctorAppointmentsCount ?? 0) > 0
-            ? `${b.freeDoctorAppointmentsCount} Free Doctor Consults`
-            : 'Free Doctor Consults',
+          docFree > 0 && docDisc > 0
+            ? `${docFree} Free Doctor (${docDisc}% Off after)`
+            : docFree > 0
+              ? `${docFree} Free Doctor Consults`
+              : docDisc > 0
+                ? `${docDisc}% Off Doctor Consults`
+                : 'Doctor Consult Benefits',
       },
       {
-        included: (b.freeLabDeliveriesCount ?? 0) > 0,
+        included: opdFree > 0 || opdDisc > 0,
         label:
-          (b.freeLabDeliveriesCount ?? 0) > 0
-            ? `${b.freeLabDeliveriesCount} Free Lab Collections`
-            : 'Free Lab Collections',
+          opdFree > 0 && opdDisc > 0
+            ? `${opdFree} Free Clinic OPD (${opdDisc}% Off)`
+            : opdFree > 0
+              ? `${opdFree} Free Clinic OPD Visits`
+              : opdDisc > 0
+                ? `${opdDisc}% Off Clinic OPD`
+                : 'Clinic OPD Benefits',
       },
       {
-        included: (b.freePharmacyDeliveriesCount ?? 0) > 0,
+        included: labFree > 0 || labDisc > 0,
         label:
-          (b.freePharmacyDeliveriesCount ?? 0) > 0
-            ? `${b.freePharmacyDeliveriesCount} Free Med Deliveries`
-            : 'Free Med Deliveries',
+          labFree > 0 && labDisc > 0
+            ? `${labFree} Free Lab Visits (${labDisc}% Off)`
+            : labFree > 0
+              ? `${labFree} Free Lab Collections`
+              : labDisc > 0
+                ? `Up to ${labDisc}% Off Lab & Tests`
+                : 'Lab & Test Benefits',
       },
       {
-        included: (b.freeAmbulanceTripsCount ?? 0) > 0,
+        included: pharmFree > 0 || pharmDisc > 0,
         label:
-          (b.freeAmbulanceTripsCount ?? 0) > 0
-            ? `${b.freeAmbulanceTripsCount} Free Ambulance Trip`
-            : 'Free Ambulance Trip',
+          pharmFree > 0 && pharmDisc > 0
+            ? `${pharmFree} Free Meds (${pharmDisc}% Off)`
+            : pharmFree > 0
+              ? `${pharmFree} Free Pharmacy Deliveries`
+              : pharmDisc > 0
+                ? `${pharmDisc}% Off Pharmacy & Food`
+                : 'Pharmacy & Food Benefits',
+      },
+      {
+        included: coachFree > 0 || coachDisc > 0,
+        label:
+          coachFree > 0 && coachDisc > 0
+            ? `${coachFree} Free Coach (${coachDisc}% Off)`
+            : coachFree > 0
+              ? `${coachFree} Free Diabetic Coach`
+              : coachDisc > 0
+                ? `${coachDisc}% Off Diabetic Coach`
+                : 'Diabetic Coach Access',
+      },
+      {
+        included: ambFree > 0 || ambDisc > 0,
+        label:
+          ambFree > 0 && ambDisc > 0
+            ? `${ambFree} Free Ambulance (${ambDisc}% Off)`
+            : ambFree > 0
+              ? `${ambFree} Free Ambulance Trip`
+              : ambDisc > 0
+                ? `${ambDisc}% Off Ambulance`
+                : 'Ambulance Support',
       },
       {
         included: Boolean(b.unlimitedCodAccess),
@@ -268,6 +339,23 @@ function SubscriptionShowcase() {
   };
 
   const activePlanId = activeSubscription?.planId?._id || activeSubscription?.planId;
+
+  // Prepare readable discount tags for Active Banner / Modal
+  const getDiscountEntries = (discounts = {}) => {
+    const labelMap = [
+      { key: 'doctorAppointment', label: 'Doctor' },
+      { key: 'clinicOpd', label: 'Clinic OPD' },
+      { key: 'labTest', label: 'Lab Test' },
+      { key: 'labDelivery', label: 'Lab Pickup' },
+      { key: 'pharmacy', label: 'Pharmacy' },
+      { key: 'food', label: 'Food' },
+      { key: 'ambulance', label: 'Ambulance' },
+      { key: 'diabeticCoach', label: 'Diabetic Coach' },
+    ];
+    return labelMap
+      .filter((item) => (discounts?.[item.key] ?? 0) > 0)
+      .map((item) => ({ ...item, value: discounts[item.key] }));
+  };
 
   return (
     <section
@@ -289,7 +377,7 @@ function SubscriptionShowcase() {
               Choose Your <span className="text-[#3d3f96]">Care Plan</span>
             </h2>
             <p className="text-slate-600 text-sm sm:text-base font-normal mt-2 max-w-2xl">
-              Compare benefits side-by-side and unlock free doctor consults, home lab pickups, and priority deliveries.
+              Enjoy free consultations, OPD visits &amp; home deliveries—plus guaranteed percentage discounts on every booking.
             </p>
           </div>
 
@@ -305,11 +393,10 @@ function SubscriptionShowcase() {
         {/* Inline Feedback Alert */}
         {feedback && (
           <div
-            className={`mb-6 p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm font-semibold shadow-sm ${
-              feedback.type === 'success'
+            className={`mb-6 p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm font-semibold shadow-sm ${feedback.type === 'success'
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-red-50 border-red-200 text-red-700'
-            }`}
+              }`}
           >
             <div className="flex items-center gap-2.5">
               {feedback.type === 'success' ? (
@@ -341,37 +428,86 @@ function SubscriptionShowcase() {
 
         {/* Active Subscription Status Banner */}
         {activeSubscription && (
-          <div className="mb-8 bg-[#0e121a] text-white rounded-2xl p-4 sm:p-6 shadow-xl border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-emerald-400">
-                <Crown size={14} className="text-amber-400" />
-                Active Care Plan
+          <div className="mb-8 bg-[#0d1118] text-white rounded-2xl p-4 sm:p-6 shadow-xl border border-white/10 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                {getImageSrc(activeSubscription.planId?.planImage) && (
+                  <img
+                    src={getImageSrc(activeSubscription.planId.planImage)}
+                    alt={activeSubscription.planId?.name || 'Active Plan'}
+                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-white/15 shrink-0"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                )}
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-emerald-400">
+                    <Crown size={14} className="text-amber-400" />
+                    Active Care Plan
+                  </div>
+                  <h3 className="text-base sm:text-xl font-bold">
+                    {activeSubscription.planId?.name || 'Active Subscription'}
+                  </h3>
+                  <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                    <CalendarCheck size={13} className="text-emerald-400" />
+                    Valid till{' '}
+                    <span className="text-white font-semibold">
+                      {formatDate(activeSubscription.endDate)}
+                    </span>
+                  </p>
+                </div>
               </div>
-              <h3 className="text-base sm:text-xl font-bold">
-                {activeSubscription.planId?.name || 'Active Subscription'}
-              </h3>
-              <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                <CalendarCheck size={13} className="text-emerald-400" />
-                Valid till <span className="text-white font-semibold">{formatDate(activeSubscription.endDate)}</span>
-              </p>
+
+              {/* Remaining Free Quotas */}
+              {activeSubscription.remainingBenefits && (
+                <div className="flex flex-wrap gap-2">
+                  <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <Stethoscope size={13} className="text-[#f97848]" />
+                    {activeSubscription.remainingBenefits.freeDoctorAppointmentsCount ?? 0} Consults
+                  </span>
+                  <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <Building2 size={13} className="text-amber-300" />
+                    {activeSubscription.remainingBenefits.freeClinicOOPDVisitCount ?? 0} OPD
+                  </span>
+                  <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <FlaskConical size={13} className="text-[#f63b78]" />
+                    {activeSubscription.remainingBenefits.freeLabDeliveriesCount ?? 0} Lab
+                  </span>
+                  <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <Pill size={13} className="text-[#0992d6]" />
+                    {activeSubscription.remainingBenefits.freePharmacyDeliveriesCount ?? 0} Meds
+                  </span>
+                  <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <Activity size={13} className="text-emerald-400" />
+                    {activeSubscription.remainingBenefits.freeDiabetecCoachCount ?? 0} Coach
+                  </span>
+                  <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <HeartPulse size={13} className="text-rose-400" />
+                    {activeSubscription.remainingBenefits.freeAmbulanceTripsCount ?? 0} Ambulance
+                  </span>
+                </div>
+              )}
             </div>
 
-            {activeSubscription.remainingBenefits && (
-              <div className="flex flex-wrap gap-2">
-                <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
-                  <Stethoscope size={13} className="text-[#f97848]" />
-                  {activeSubscription.remainingBenefits.freeDoctorAppointmentsCount ?? 0} Consults Left
-                </span>
-                <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
-                  <FlaskConical size={13} className="text-[#f63b78]" />
-                  {activeSubscription.remainingBenefits.freeLabDeliveriesCount ?? 0} Lab Visits Left
-                </span>
-                <span className="bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
-                  <Pill size={13} className="text-[#0992d6]" />
-                  {activeSubscription.remainingBenefits.freePharmacyDeliveriesCount ?? 0} Med Deliveries
-                </span>
-              </div>
-            )}
+            {/* Active Percentage Discounts Strip */}
+            {activeSubscription.discountPercentages &&
+              getDiscountEntries(activeSubscription.discountPercentages).length > 0 && (
+                <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1">
+                    <Tag size={12} className="text-amber-400" />
+                    Active Discounts:
+                  </span>
+                  {getDiscountEntries(activeSubscription.discountPercentages).map((item) => (
+                    <span
+                      key={item.key}
+                      className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-[11px] font-semibold"
+                    >
+                      {item.value}% Off {item.label}
+                    </span>
+                  ))}
+                </div>
+              )}
           </div>
         )}
 
@@ -390,11 +526,10 @@ function SubscriptionShowcase() {
         ) : (
           /* Mobile: 2-column grid. Tablet/Desktop: Larger centered podium (<=3 plans) or horizontal scroll (>3 plans) */
           <div
-            className={`grid grid-cols-2 sm:flex sm:items-center gap-3 sm:gap-7 lg:gap-9 py-4 sm:py-10 ${
-              plans.length <= 3
+            className={`grid grid-cols-2 sm:flex sm:items-center gap-3 sm:gap-7 lg:gap-9 py-4 sm:py-10 ${plans.length <= 3
                 ? 'sm:justify-center'
                 : 'sm:overflow-x-auto [&::-webkit-scrollbar]:hidden'
-            }`}
+              }`}
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {plans.slice(0, 6).map((plan, idx) => {
@@ -404,72 +539,79 @@ function SubscriptionShowcase() {
               const isProcessing = processingPlanId === plan._id;
               const price = Number(plan.price) || 0;
               const isFree = price <= 0;
+              const maxDiscount = getMaxDiscount(plan.discountPercentages);
+              const planImgSrc = getImageSrc(plan.planImage);
               const checklist = buildCardChecklist(plan);
 
               return (
                 <div
                   key={plan._id}
                   onClick={() => setSelectedPlan(plan)}
-                  className={`flex flex-col justify-between bg-[#0d1118] text-white rounded-xl sm:rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-2 shadow-[0_24px_55px_-12px_rgba(15,23,42,0.5)] shrink-0 w-full ${
-                    isSpotlight
-                      ? 'sm:w-[350px] md:w-[375px] lg:w-[405px] sm:min-h-[580px] lg:min-h-[620px] ring-1 ring-white/15'
-                      : 'sm:w-[310px] md:w-[330px] lg:w-[355px] sm:min-h-[520px] lg:min-h-[555px]'
-                  } ${isCurrentActive ? 'ring-2 ring-emerald-400' : ''}`}
+                  className={`flex flex-col justify-between bg-[#0d1118] text-white rounded-xl sm:rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-2 shadow-[0_24px_55px_-12px_rgba(15,23,42,0.5)] shrink-0 w-full ${isSpotlight
+                      ? 'sm:w-[350px] md:w-[375px] lg:w-[405px] sm:min-h-[600px] lg:min-h-[640px] ring-1 ring-white/15'
+                      : 'sm:w-[310px] md:w-[330px] lg:w-[355px] sm:min-h-[540px] lg:min-h-[575px]'
+                    } ${isCurrentActive ? 'ring-2 ring-emerald-400' : ''}`}
                 >
                   {/* Top Dark Content Section */}
                   <div
-                    className={`flex-1 flex flex-col items-center text-center px-3 sm:px-8 ${
-                      isSpotlight
-                        ? 'pt-6 sm:pt-11 lg:pt-12 pb-4 sm:pb-6'
-                        : 'pt-5 sm:pt-9 lg:pt-10 pb-3 sm:pb-5'
-                    }`}
+                    className={`flex-1 flex flex-col items-center text-center px-3 sm:px-8 ${isSpotlight
+                        ? 'pt-6 sm:pt-10 lg:pt-11 pb-4 sm:pb-6'
+                        : 'pt-5 sm:pt-8 lg:pt-9 pb-3 sm:pb-5'
+                      }`}
                   >
-                    {/* Active Pill or Category Eyebrow */}
-                    {isCurrentActive ? (
-                      <span className="mb-2 px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider">
-                        Active Plan
-                      </span>
-                    ) : plan.categoryId?.name ? (
-                      <span className="mb-1.5 text-[9px] sm:text-xs font-semibold uppercase tracking-widest text-slate-400">
-                        {plan.categoryId.name}
-                      </span>
-                    ) : null}
+                    {/* Optional Plan Image + Category Eyebrow */}
+                    <div className="flex items-center justify-center gap-2 mb-2 min-h-[24px]">
+                      {planImgSrc && (
+                        <img
+                          src={planImgSrc}
+                          alt={plan.name}
+                          className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg object-cover border border-white/15 shrink-0"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      )}
+                      {isCurrentActive ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider">
+                          Active Plan
+                        </span>
+                      ) : plan.categoryId?.name ? (
+                        <span className="text-[9px] sm:text-xs font-semibold uppercase tracking-widest text-slate-400 truncate max-w-[160px] sm:max-w-none">
+                          {plan.categoryId.name}
+                        </span>
+                      ) : null}
+                    </div>
 
                     {/* Colored Plan Title */}
                     <h3
-                      className={`font-normal tracking-tight leading-snug line-clamp-2 ${theme.textClass} ${
-                        isSpotlight
-                          ? 'text-base sm:text-4xl lg:text-[38px]'
-                          : 'text-sm sm:text-3xl lg:text-[32px]'
-                      }`}
+                      className={`font-normal tracking-tight leading-snug line-clamp-2 ${theme.textClass} ${isSpotlight
+                          ? 'text-base sm:text-3xl lg:text-[34px]'
+                          : 'text-sm sm:text-2xl lg:text-[28px]'
+                        }`}
                     >
                       {plan.name}
                     </h3>
 
                     {/* Thin Colored Divider Line */}
                     <div
-                      className={`w-12 sm:w-16 h-[2px] ${theme.lineBg} opacity-80 my-3 sm:my-4`}
+                      className={`w-12 sm:w-16 h-[2px] ${theme.lineBg} opacity-80 my-2.5 sm:my-3.5`}
                     />
 
                     {/* Big Bold Price */}
-                    <div className="flex items-start justify-center gap-0.5 my-1 sm:my-2.5">
+                    <div className="flex items-start justify-center gap-0.5 my-1 sm:my-2">
                       {!isFree && (
                         <span
-                          className={`font-bold mt-1 sm:mt-2 ${theme.textClass} ${
-                            isSpotlight
-                              ? 'text-sm sm:text-2xl'
-                              : 'text-xs sm:text-xl'
-                          }`}
+                          className={`font-bold mt-1 sm:mt-2 ${theme.textClass} ${isSpotlight ? 'text-sm sm:text-2xl' : 'text-xs sm:text-xl'
+                            }`}
                         >
                           ₹
                         </span>
                       )}
                       <span
-                        className={`font-extrabold tracking-tight leading-none ${theme.textClass} ${
-                          isSpotlight
-                            ? 'text-3xl sm:text-6xl lg:text-[64px]'
-                            : 'text-2xl sm:text-5xl lg:text-[54px]'
-                        }`}
+                        className={`font-extrabold tracking-tight leading-none ${theme.textClass} ${isSpotlight
+                            ? 'text-3xl sm:text-6xl lg:text-[62px]'
+                            : 'text-2xl sm:text-5xl lg:text-[52px]'
+                          }`}
                       >
                         {isFree ? 'FREE' : price.toLocaleString('en-IN')}
                       </span>
@@ -480,30 +622,37 @@ function SubscriptionShowcase() {
                       </span>
                     </div>
 
+                    {/* Extra Percentage Discount Pill */}
+                    {maxDiscount > 0 && (
+                      <span className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10 text-[9px] sm:text-[11px] font-bold text-amber-300">
+                        <Tag size={10} />
+                        Up to {maxDiscount}% Extra Off After Free Quota
+                      </span>
+                    )}
+
                     {/* Green ✓ / Red ✕ Checklist */}
-                    <ul className="w-full mt-5 sm:mt-8 space-y-2.5 sm:space-y-4 text-left">
+                    <ul className="w-full mt-4 sm:mt-6 space-y-2 sm:space-y-3 text-left">
                       {checklist.map((item, cIdx) => (
                         <li
                           key={cIdx}
-                          className="flex items-center gap-2 sm:gap-3.5 text-[11px] sm:text-sm lg:text-[15px] font-medium"
+                          className="flex items-center gap-2 sm:gap-3 text-[10px] sm:text-xs lg:text-sm font-medium"
                         >
                           {item.included ? (
                             <Check
-                              size={15}
+                              size={14}
                               strokeWidth={3}
-                              className="text-[#22c55e] shrink-0 sm:w-[18px] sm:h-[18px]"
+                              className="text-[#22c55e] shrink-0 sm:w-[17px] sm:h-[17px]"
                             />
                           ) : (
                             <X
-                              size={15}
+                              size={14}
                               strokeWidth={3}
-                              className="text-[#ef4444] shrink-0 sm:w-[18px] sm:h-[18px]"
+                              className="text-[#ef4444] shrink-0 sm:w-[17px] sm:h-[17px]"
                             />
                           )}
                           <span
-                            className={`truncate ${
-                              item.included ? 'text-slate-200' : 'text-slate-500'
-                            }`}
+                            className={`truncate ${item.included ? 'text-slate-200' : 'text-slate-500'
+                              }`}
                           >
                             {item.label}
                           </span>
@@ -512,8 +661,8 @@ function SubscriptionShowcase() {
                     </ul>
 
                     {/* Subtle Tap Hint */}
-                    <span className="mt-4 sm:mt-6 text-[9px] sm:text-xs text-slate-500 hover:text-slate-300 transition-colors">
-                      Tap for full features &amp; terms
+                    <span className="mt-4 sm:mt-5 text-[9px] sm:text-xs text-slate-500 hover:text-slate-300 transition-colors">
+                      Tap for all discounts &amp; terms
                     </span>
                   </div>
 
@@ -540,11 +689,10 @@ function SubscriptionShowcase() {
                       style={{
                         backgroundColor: isCurrentActive ? '#10b981' : theme.hex,
                       }}
-                      className={`w-full py-3.5 sm:py-5 px-3 text-center text-xs sm:text-lg lg:text-xl font-bold tracking-wide text-white transition-opacity flex items-center justify-center gap-1.5 cursor-pointer ${
-                        activeSubscription && !isCurrentActive
+                      className={`w-full py-3.5 sm:py-5 px-3 text-center text-xs sm:text-lg lg:text-xl font-bold tracking-wide text-white transition-opacity flex items-center justify-center gap-1.5 cursor-pointer ${activeSubscription && !isCurrentActive
                           ? 'opacity-65 cursor-not-allowed'
                           : 'hover:opacity-95 active:opacity-90'
-                      }`}
+                        }`}
                     >
                       {isProcessing ? (
                         <>
@@ -567,14 +715,14 @@ function SubscriptionShowcase() {
         )}
       </div>
 
-      {/* Full Plan Details & Terms Modal */}
+      {/* Full Plan Details, Discounts & Terms Modal */}
       {selectedPlan && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
           onClick={() => setSelectedPlan(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
+            className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Dark Modal Header */}
@@ -587,17 +735,31 @@ function SubscriptionShowcase() {
                 <X size={16} />
               </button>
 
-              <div className="inline-flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-2">
-                <Sparkles size={11} className="text-amber-300" />
-                {selectedPlan.categoryId?.name || 'Care Program'} • {selectedPlan.validityInDays} Days
+              <div className="flex items-start gap-3.5 pr-8">
+                {getImageSrc(selectedPlan.planImage) && (
+                  <img
+                    src={getImageSrc(selectedPlan.planImage)}
+                    alt={selectedPlan.name}
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-white/15 shrink-0"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                )}
+                <div>
+                  <div className="inline-flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-2">
+                    <Sparkles size={11} className="text-amber-300" />
+                    {selectedPlan.categoryId?.name || 'Care Program'} • {selectedPlan.validityInDays} Days
+                  </div>
+
+                  <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                    {selectedPlan.name}
+                  </h3>
+                </div>
               </div>
 
-              <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight pr-8">
-                {selectedPlan.name}
-              </h3>
-
               {selectedPlan.description && (
-                <p className="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-300 mt-2.5 leading-relaxed">
                   {selectedPlan.description}
                 </p>
               )}
@@ -624,6 +786,109 @@ function SubscriptionShowcase() {
                   </div>
                 </div>
               )}
+
+              {/* Free Quotas Grid (All 6 counts + Unlimited COD) */}
+              {selectedPlan.benefits && (
+                <div>
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                    Complimentary Free Quotas
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-2.5 flex items-center gap-2">
+                      <Stethoscope size={16} className="text-[#3d3f96] shrink-0" />
+                      <div>
+                        <span className="block text-xs font-extrabold text-slate-900">
+                          {selectedPlan.benefits.freeDoctorAppointmentsCount ?? 0} Free
+                        </span>
+                        <span className="text-[10px] text-slate-500">Doctor Consults</span>
+                      </div>
+                    </div>
+                    <div className="bg-amber-50/70 border border-amber-100 rounded-xl p-2.5 flex items-center gap-2">
+                      <Building2 size={16} className="text-amber-600 shrink-0" />
+                      <div>
+                        <span className="block text-xs font-extrabold text-slate-900">
+                          {selectedPlan.benefits.freeClinicOOPDVisitCount ??
+                            selectedPlan.benefits.freeClinicOPDVisitCount ??
+                            0}{' '}
+                          Free
+                        </span>
+                        <span className="text-[10px] text-slate-500">Clinic OPD</span>
+                      </div>
+                    </div>
+                    <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2.5 flex items-center gap-2">
+                      <FlaskConical size={16} className="text-emerald-600 shrink-0" />
+                      <div>
+                        <span className="block text-xs font-extrabold text-slate-900">
+                          {selectedPlan.benefits.freeLabDeliveriesCount ?? 0} Free
+                        </span>
+                        <span className="text-[10px] text-slate-500">Lab Pickups</span>
+                      </div>
+                    </div>
+                    <div className="bg-sky-50/70 border border-sky-100 rounded-xl p-2.5 flex items-center gap-2">
+                      <Pill size={16} className="text-sky-600 shrink-0" />
+                      <div>
+                        <span className="block text-xs font-extrabold text-slate-900">
+                          {selectedPlan.benefits.freePharmacyDeliveriesCount ?? 0} Free
+                        </span>
+                        <span className="text-[10px] text-slate-500">Med Deliveries</span>
+                      </div>
+                    </div>
+                    <div className="bg-teal-50/70 border border-teal-100 rounded-xl p-2.5 flex items-center gap-2">
+                      <Activity size={16} className="text-teal-600 shrink-0" />
+                      <div>
+                        <span className="block text-xs font-extrabold text-slate-900">
+                          {selectedPlan.benefits.freeDiabetecCoachCount ??
+                            selectedPlan.benefits.freeDiabeticCoachCount ??
+                            0}{' '}
+                          Free
+                        </span>
+                        <span className="text-[10px] text-slate-500">Diabetic Coach</span>
+                      </div>
+                    </div>
+                    <div className="bg-rose-50/70 border border-rose-100 rounded-xl p-2.5 flex items-center gap-2">
+                      <HeartPulse size={16} className="text-rose-600 shrink-0" />
+                      <div>
+                        <span className="block text-xs font-extrabold text-slate-900">
+                          {selectedPlan.benefits.freeAmbulanceTripsCount ?? 0} Free
+                        </span>
+                        <span className="text-[10px] text-slate-500">Ambulance</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedPlan.benefits.unlimitedCodAccess && (
+                    <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200/70 px-3 py-1.5 rounded-xl w-full">
+                      <Truck size={14} className="text-amber-600 shrink-0" />
+                      <span>Unlimited Cash on Delivery (COD) Unlocked</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Guaranteed Percentage Discounts Grid */}
+              {selectedPlan.discountPercentages &&
+                getDiscountEntries(selectedPlan.discountPercentages).length > 0 && (
+                  <div>
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                      Guaranteed Percentage Discounts (Even After Free Quotas)
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {getDiscountEntries(selectedPlan.discountPercentages).map((d) => (
+                        <div
+                          key={d.key}
+                          className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-center"
+                        >
+                          <span className="block text-sm font-black text-[#3d3f96]">
+                            {d.value}% OFF
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-600">
+                            {d.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
               {/* Included Features */}
               {Array.isArray(selectedPlan.features) && selectedPlan.features.length > 0 && (
@@ -681,13 +946,12 @@ function SubscriptionShowcase() {
                     Boolean(activeSubscription)
                   }
                   onClick={() => handleSubscribe(selectedPlan)}
-                  className={`px-6 py-3.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition-all cursor-pointer active:scale-95 ${
-                    activePlanId === selectedPlan._id
+                  className={`px-6 py-3.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition-all cursor-pointer active:scale-95 ${activePlanId === selectedPlan._id
                       ? 'bg-emerald-600 text-white cursor-default'
                       : activeSubscription
-                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                      : 'bg-[#f63b78] hover:bg-[#0d1118] text-white shadow-lg'
-                  }`}
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        : 'bg-[#f63b78] hover:bg-[#0d1118] text-white shadow-lg'
+                    }`}
                 >
                   {processingPlanId === selectedPlan._id ? (
                     <>
